@@ -8,17 +8,17 @@ Requirements: Node 22, Docker Compose, Flutter 3.50.2. Copy .env.example to .env
 ```sh
 docker compose up -d --wait postgres
 cd apps/api
-npm install
+npm ci
 npm run build
 npm run migrate
 npm start
 ```
-The API defaults to 127.0.0.1:3001. GET /healthz, GET /readyz. Socket connections fail closed until authentication is integrated. No public slide API yet. For a separate disposable test database export TEST_DATABASE_URL then npm test. Without TEST_DATABASE_URL the DB integration test is skipped.
+The API defaults to 127.0.0.1:3001. GET /healthz, GET /readyz. Configure OIDC_ISSUER, OIDC_AUDIENCE, OIDC_JWKS_URL and JOIN_CODE_HMAC_SECRET as in .env.example before startup. Socket connections require verified identity and membership. GET /v1/auth/me is the only protected route at this stage. No public slide API yet. For a separate disposable test database export TEST_DATABASE_URL then npm test. Without TEST_DATABASE_URL the DB integration test is skipped.
 
 In a separate terminal:
 ```sh
 cd apps/web
-npm install
+npm ci
 npm run dev
 ```
 Next.js shell at http://localhost:3000. It contains no embedded slide data. Not yet connected to room APIs.
@@ -26,10 +26,10 @@ Next.js shell at http://localhost:3000. It contains no embedded slide data. Not 
 ```sh
 cd apps/mobile
 flutter create --platforms=android,ios,web --project-name presentflow_mobile .
-flutter pub get
+flutter pub get --enforce-lockfile
 flutter run
 flutter test
 ```
 Flutter platform wrappers are not committed yet. The native shell is not the 18-screen production app. Future tasks implement them incrementally following prototype/ and DESIGN.md. iOS build requires macOS/Xcode.
 
-CI workflow runs API with real PostgreSQL, Node socket compatibility, web build and mobile widget checks. Direct version pins are initial; lock artifacts and lint are required before the foundation task can be signed off.
+CI workflow runs API with real PostgreSQL, Node socket compatibility, web build and mobile widget checks. Dependency locks are committed; CI enforces locked installs, ESLint, typecheck and tests. Flutter wrappers are intentionally generated from the pinned SDK during F001-15 device build work; this foundation scope is the native Dart project and widget tests. Approved database revisions/slide/asset metadata are immutable; versioned object-storage bytes remain F001-07.
