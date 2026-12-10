@@ -28,7 +28,7 @@ export class AuthService {
           AND m.revoked_at IS NULL AND m.role IN ('participant','projector')
       `,[tokenDigest(token)]);
       const row=rows[0];
-      if (!row) throw unauthorized();
+      if (!row || row.expires_at.getTime()<=Date.now()) throw unauthorized();
       return {kind:'guest',credentialId:row.credential_id,membershipId:row.membership_id,
         sessionId:row.session_id,role:row.role,expiresAt:row.expires_at.getTime()};
     }
@@ -39,7 +39,7 @@ export class AuthService {
       'SELECT id,teacher_entitled FROM users WHERE oidc_issuer=$1 AND oidc_subject=$2',
       [identity.issuer,identity.subject]);
     const row=rows[0];
-    if (!row) throw unauthorized();
+    if (!row || identity.expiresAt<=Date.now()) throw unauthorized();
     return {kind:'user',userId:row.id,teacherEntitled:row.teacher_entitled,expiresAt:identity.expiresAt};
   }
 
