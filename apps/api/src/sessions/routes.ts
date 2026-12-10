@@ -22,8 +22,10 @@ export function registerSessionRoutes(app:FastifyInstance,service:RoomSessionSer
   // token, provider details, unrelated resource IDs or validation input values.
   app.addHook('onRequest',async(_request,reply)=>{reply.header('Cache-Control','no-store');});
   app.setErrorHandler((error,_request,reply)=>{
-    const e=error instanceof AuthError?error:
-      (error.validation||error.statusCode===400||error.statusCode===413||error.statusCode===415)?new AuthError(422,'INVALID_INPUT'):
+    const candidate=typeof error==='object'&&error!==null?error:{};
+    const status='statusCode' in candidate?candidate.statusCode:undefined;
+    const invalid=('validation' in candidate&&Boolean(candidate.validation))||status===400||status===413||status===415;
+    const e=error instanceof AuthError?error:invalid?new AuthError(422,'INVALID_INPUT'):
       new AuthError(503,'SERVICE_UNAVAILABLE');
     if(e.status===401)reply.header('WWW-Authenticate','Bearer');
     if(e.status===429)reply.header('Retry-After','60');
