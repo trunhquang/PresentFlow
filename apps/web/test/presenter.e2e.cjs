@@ -23,10 +23,16 @@ async function backend(method,path,token,body){
     await page.goto(origin);
     await page.getByRole('heading',{name:'Bắt đầu buổi học.'}).waitFor();
     await screenshot(page,'01-login-1440');
+    const unentitled=await backend('GET','/v1/auth/me',fixture.unentitled);
+    assert.equal(unentitled.status,200);assert.equal(unentitled.data.teacherEntitled,false);
+    const proxyMe=await context.request.get(origin+'/api/pf/v1/auth/me',{headers:{Authorization:'Bearer '+fixture.unentitled}});
+    assert.equal(proxyMe.status(),200);assert.equal((await proxyMe.json()).teacherEntitled,false);
     await page.getByLabel('Access token').fill(fixture.unentitled);
     await page.getByRole('button',{name:'Kết nối giảng viên'}).click();
-    await page.getByRole('alert').waitFor();
-    assert.ok((await page.getByRole('alert').textContent()).includes('không được cấp quyền'));
+    const loginError=page.locator('.login-card [role="alert"]');
+    await loginError.waitFor();
+    const denial=await loginError.textContent();
+    assert.ok(denial.includes('không được cấp quyền'), 'Unexpected login message: '+denial);
     await page.getByLabel('Access token').fill(fixture.host);
     await page.getByRole('button',{name:'Kết nối giảng viên'}).click();
     await page.getByRole('button',{name:'Lớp SE01'}).waitFor();
