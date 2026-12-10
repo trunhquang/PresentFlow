@@ -265,13 +265,13 @@ test('F001-07 real PostgreSQL, signed identity and private bytes are scoped to r
       const reading=new Promise<void>(resolve=>{entered=resolve;});
       const gate=new Promise<void>(resolve=>{proceed=resolve;});
       pauseRead={key:a.item('image').key,entered,proceed:gate};
-      const download=req('GET',path('assets',a.item('image').id,same.id),otherStudent.token);
-      let stop:ReturnType<typeof req>|undefined;
+      const download=Promise.resolve(req('GET',path('assets',a.item('image').id,same.id),otherStudent.token));
+      let stop:Promise<Awaited<ReturnType<typeof req>>>|undefined;
       try{
         await Promise.race([reading,new Promise<never>((_resolve,reject)=>{
           const timer=setTimeout(()=>reject(new Error('asset read did not enter')),5000);timer.unref();
         })]);
-        stop=req('POST',path('end',undefined,same.id),host.token,{commandId:randomUUID(),expectedSequence:0});
+        stop=Promise.resolve(req('POST',path('end',undefined,same.id),host.token,{commandId:randomUUID(),expectedSequence:0}));
         // Observe PostgreSQL itself, not an arbitrary fixed sleep: the end
         // transaction must be waiting on the row lock held by the read.
         const until=Date.now()+5000;
