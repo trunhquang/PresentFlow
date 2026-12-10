@@ -1,10 +1,37 @@
-# 001-live-presentation
-Status: draft; P0. Requirements: R09 R10 R14 R15 R25.
-## Scope
-Multi-room, server release set, live cursor vs local review, private notes/files and mini-stage.
-## Acceptance
-All linked requirements in docs/PRD.md and corresponding QA scenarios must pass; preserve server-side isolation and UI design rules. Error/reconnect/empty states tested; no production data in evidence.
-## Plan and tasks
-Build membership and session; transactional commands; scoped assets; follow/review/reconnect; adversarial tests T03,T06,T10,T12.
-## Dependencies
-Read constitution, architecture and DESIGN.md. Review data contracts and authorization before implementation. No tests executed yet.
+# Feature 001 — Secure multi-room live presentation
+
+Status: proposed specification for review. Scope R09, R10, R14, R15, R25 (slide/asset part); quiz-answer gating is separately implemented in 005. Dependency: prototype quality gate PR #2 must be verified before coding production clients. Source: PRD, architecture, Focus Classroom design, S03/S07–S13/S18, T03/T06/T10/T12. This is a manually authored Spec Kit-style artifact, not a claim that Spec Kit CLI was executed.
+
+## User stories and acceptance
+
+### US1 — Host creates an isolated room and starts a session (P0)
+Given an authenticated teacher with an approved deck revision, when they create a room/start session, the server pins that revision; initial slide is explicitly released and the session is assigned an unguessable ID and bounded join code. Multiple rooms are isolated. A participant using another room's session/asset identifiers receives no content. Join code confers participant access only, never host/projector controls.
+
+### US2 — Host controls progressive release (P0)
+Given the current slide is 3, a host jump to 7 commits both current=7 and release of 7; 4–6 remain unreleased. Moving back to 2 does not retract previous releases. Next/previous follow deck order. Duplicate command ID with the same payload returns the previous result without increasing sequence; same ID with changed payload is rejected. Concurrent commands with stale expected sequence cannot overwrite each other.
+
+### US3 — Learner follows, reviews and returns to live (P0)
+A late joiner sees authorized current slide and released list. Follow mode applies live updates; review mode maintains a local slide cursor while the pinned mini-stage updates. A user can move only among released slide IDs in deck order; locked entries contain no content or thumbnail. Returning to live restores current slide. Learner review does not emit a host command. Web/Flutter use identical rules, distinct local UI state.
+
+### US4 — Learner uses notes and released materials (P0)
+A learner can write private notes linked to a released slide and access only released material assets. Notes are scoped to membership and session; another participant cannot fetch them. Save and retry show acknowledged versus unsaved state; loss of connection does not discard draft. A pinned/collapsible live preview remains accessible without covering primary controls, including mobile keyboard use.
+
+### US5 — Reconnect without stale state (P0)
+On reconnect obtain current authorized snapshot, ignore duplicate/older events, fetch snapshot on sequence gap. Keep valid local review cursor and unsaved notes; never infer release from arrival order. Ended sessions reject mutation and clearly display ended state; access policy for after-class review is out of scope until explicitly decided.
+
+### US6 — Server protects unpublished content (P0)
+All API/asset/socket paths check identity, membership, session, role and release policy. A student cannot retrieve future slides, thumbnails, notes, full deck, other-room content or host control. UI hiding is not a security boundary. Host-only preview stays on host DTO and channel. Projector base role is session-scoped read-only; dedicated projector pairing/UI delivered in feature 004.
+
+## Invariants
+- Session references an immutable deck revision; release is a set of slide IDs, not a max index.
+- Current slide belongs to the revision and is released; only explicit presentation releases a slide.
+- All successful live transitions increment one session sequence and persist release plus current atomically.
+- No student/projector DTO embeds unreleased slide metadata, private speaker notes or answer keys.
+- Room membership does not authorize access to another session/room.
+- Offline clients cannot mutate live state; already received slide content cannot be retroactively erased.
+
+## Non-goals
+Actual AI/PPTX ingestion, quiz lifecycle, public results, general Q&A, casting, full PDF delivery, collaboration CRDT, production billing. For feature 001 integration tests use a synthetic seeded approved deck; never expose it by a student full-deck route. Feature 004 completes independent projector, QR and teacher-specific layout; feature 005 completes quiz answers. No claim of full R25 or R24 pass until those features are integrated.
+
+## Acceptance evidence
+T03, T06, T10 and T12: DB-backed API authorization/concurrency tests; socket auth and reconnect tests; web+Flutter client review tests; end-to-end two rooms and multiple devices. No production feature complete based on prototype localStorage or in-memory Flutter.
