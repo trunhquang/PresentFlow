@@ -9,3 +9,5 @@ Date: 2026-12-10.
 - F001-04 through F001-19: Not started. No task is marked complete until evidence satisfies its acceptance criteria.
 
 All evidence comes from CI results, not inferred from committed code. This is the first implementation slice, not release-ready software.
+
+Initial foundation CI 48499483992: Web PASS; API typecheck and 4/4 tests PASS, npm audit FAIL (transitive ws high); Mobile dependency install PASS, analyzer FAIL (two deprecated Material imports; widget test did not run). Fixes submitted for ws and Material migration; matching CI verification pending. No completion claims yet.
