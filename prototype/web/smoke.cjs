@@ -36,6 +36,11 @@ const url=(view,actor='A',room='A1B2C3')=>origin+'?view='+view+'&actor='+actor+'
     await projection.waitForFunction(()=>document.querySelector('.slide')?.textContent.includes('Tổng kết'));
     await page.locator('[data-act="prev"]').click();
     await viewer.waitForFunction(()=>!document.querySelector('[data-act="view:4"]').disabled);
+    await viewer.locator('[data-act="togglemini"]').click();
+    assert.equal(await viewer.locator('#mini-slide').isHidden(),true);
+    assert.equal(await viewer.locator('#mini-status').isVisible(),true);
+    await viewer.locator('[data-act="togglemini"]').click();
+    assert.equal(await viewer.locator('#mini-slide').isVisible(),true);
     await page.locator('[data-act="openquiz"]').click();
     await viewer.goto(url('quiz'));await other.goto(url('quiz','B'));
     await viewer.locator('[data-act="answer:1"]').click();await viewer.locator('[data-act="submit"]').click();
