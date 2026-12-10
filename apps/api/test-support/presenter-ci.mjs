@@ -3,6 +3,7 @@
 import {randomUUID,randomBytes} from 'node:crypto';
 import {mkdtemp,writeFile,chmod,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
+import {deflateSync} from 'node:zlib';
 import {join} from 'node:path';
 import {Pool} from 'pg';
 import {generateKeyPair,exportJWK,createLocalJWKSet,SignJWT} from 'jose';
@@ -26,8 +27,19 @@ async function user(entitled=true){
   return {id,token};
 }
 const host=await user(),foreign=await user(),unentitled=await user(false);
+let color=0;
+function png(){
+  const chunk=(type,data)=>{
+    const raw=Buffer.concat([Buffer.from(type),data]);let crc=0xffffffff;
+    for(const b of raw){crc^=b;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
+    const length=Buffer.alloc(4),sum=Buffer.alloc(4);length.writeUInt32BE(data.length);sum.writeUInt32BE((crc^0xffffffff)>>>0);
+    return Buffer.concat([length,raw,sum]);
+  };
+  const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(1,0);ihdr.writeUInt32BE(1,4);ihdr[8]=8;ihdr[9]=2;
+  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('IDAT',deflateSync(Buffer.from([0,++color,20,40]))),chunk('IEND',Buffer.alloc(0))]);
+}
 async function seed(owner,name,title,approved=true,existingRoom){
-  const room=existingRoom??randomUUID(),deck=randomUUID(),revision=randomUUID(),slides=[];
+  const room=existingRoom??randomUUID(),deck=randomUUID(),revision=randomUUID(),slides=[],assets=[];
   const db=await pool.connect();
   try{
     await db.query('BEGIN');
@@ -38,13 +50,15 @@ async function seed(owner,name,title,approved=true,existingRoom){
       const id=randomUUID();slides.push(id);
       await db.query('INSERT INTO slides(id,revision_id,ordinal,title,body,speaker_notes) VALUES($1,$2,$3,$4,$5,$6)',[id,revision,n,'Slide '+n+' — Kiến trúc phần mềm','Nội dung kiểm thử '+n,'PRIVATE_NOTES_'+n]);
     }
-    if(approved&&owner===host.id){
-      const bytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X1ioAAAAASUVORK5CYII=','base64');
-      const key=contentKey(bytes);await writeFile(join(root,key.slice(7)),bytes,{mode:0o600});
-      await db.query("INSERT INTO assets(id,slide_id,object_key,media_type,kind) VALUES($1,$2,$3,'image/png','image')",[randomUUID(),slides[0],key]);
+    if(approved){
+      for(const slide of slides){
+        const bytes=png(),key=contentKey(bytes),asset=randomUUID();assets.push(asset);
+        await writeFile(join(root,key.slice(7)),bytes,{mode:0o600});
+        await db.query("INSERT INTO assets(id,slide_id,object_key,media_type,kind) VALUES($1,$2,$3,'image/png','image')",[asset,slide,key]);
+      }
     }
     if(approved)await db.query('UPDATE deck_revisions SET approved_at=now() WHERE id=$1',[revision]);
-    await db.query('COMMIT');return {room,revision,slides};
+    await db.query('COMMIT');return {room,revision,slides,assets};
   }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
 }
 const deck=await seed(host.id,'Lớp SE01','TicketBox — Giữ ghế');

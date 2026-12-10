@@ -39,3 +39,6 @@ Enable ENABLE_REALTIME_API=true only alongside ENABLE_ROOM_SESSION_API=true. A d
 
 ## Private Notes (F001-09)
 Set ENABLE_PRIVATE_NOTES_API=true alongside ENABLE_ROOM_SESSION_API=true. GET/PUT /v1/sessions/:id/slides/:slideId/note only for the active participant's own released slide. Use body/version, expectedVersion for compare-and-set. No note events or host access. On lost response retry same body/base version; on 409 keep draft and fetch own current note for explicit conflict handling. See docs/security/F001-09-private-notes.md; actual Web/Flutter draft persistence is not implemented yet.
+
+## Web Participant (F001-11)
+Open /join and use a real session join code. Enable room/session, slide/asset and realtime API flags. Set PF_API_ORIGIN to backend HTTP(S), PF_SOCKET_ORIGIN to browser-reachable HTTPS origin (loopback HTTP in local dev) or route same-origin /socket.io/ upgrades at reverse proxy. Tokens in memory only; no role switching or offline prefetch. Current HTTP bridge shares backend source join quota; deployment edge rate limits and burst sizing must be verified. Browser E2E uses real Socket.IO and PostgreSQL synthetic test identities. See docs/implementation/F001-11-web-participant.md.

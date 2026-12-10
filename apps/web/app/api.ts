@@ -15,7 +15,7 @@ const root='/api/pf/v1';
 export async function response(token:string,path:string,payload?:unknown,signal?:AbortSignal){
   let result:Response;
   try{
-    result=await fetch(root+path,{method:payload===undefined?'GET':'POST',headers:{Authorization:'Bearer '+token,...(payload===undefined?{}:{'Content-Type':'application/json'})},
+    result=await fetch(root+path,{method:payload===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(payload===undefined?{}:{'Content-Type':'application/json'})},
       body:payload===undefined?undefined:JSON.stringify(payload),signal,cache:'no-store',credentials:'omit'});
   }catch{throw new ApiError(503,'CONNECTION_LOST');}
   if(!result.ok){
@@ -40,6 +40,7 @@ export function explain(error:unknown){
     COMMAND_CONFLICT:'Mã lệnh không khớp nội dung. Không tự động gửi lại.',
     SLIDE_BOUNDARY:'Đã tới giới hạn bài giảng.',
     SLIDE_ALREADY_CURRENT:'Slide này đang được trình chiếu.',
+    JOIN_RATE_LIMITED:'Quá nhiều lượt tham gia. Vui lòng thử lại sau một phút.',
     INVALID_INPUT:'Thông tin nhập chưa hợp lệ.',
     CONNECTION_LOST:'Không thể kết nối. Kiểm tra kết nối rồi thử lại.',
     SERVICE_UNAVAILABLE:'Máy chủ chưa sẵn sàng hoặc kết nối gián đoạn.',

@@ -1,6 +1,7 @@
 'use client';
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
-import {api,response,ApiError,denied,explain,sessionPath,type Workspace,type Start,type Presenter,type Snapshot,type Slide,type Command,type End,type LiveSession} from './api';
+import {api,ApiError,denied,explain,sessionPath,type Workspace,type Start,type Presenter,type Snapshot,type Command,type End,type LiveSession} from './api';
+import {SlideStage} from './slide-stage';
 
 type Invite={code:string;expiresAt:string};
 type Pending={kind:'move';body:Command}|{kind:'end';body:End};
@@ -39,6 +40,7 @@ export default function TeacherApp(){
         <button className="primary" disabled={busy}>{busy?'Đang xác thực…':'Kết nối giảng viên'}</button>
       </form>
       {error&&<p role="alert" className="error">{error}</p>}
+      <a className="secondary-link" href="/join">Tôi là sinh viên — Tham gia lớp</a>
       <p className="muted small">Token chỉ được giữ trong bộ nhớ của tab; không lưu vào URL hoặc localStorage.</p>
     </section>
   </main>;
@@ -215,7 +217,7 @@ function PresenterView({token,active,back}:{token:string;active:Active;back:()=>
   const statusLabel:Record<SyncState,string>={loading:'Đang đồng bộ',ready:'Đang trình chiếu',offline:'Mất đồng bộ',denied:'Không có quyền',ended:'Đã kết thúc'};
   return <div className="presenter">
     <div className="heading"><div><button className="text-button" onClick={back}>‹ Quay lại phòng</button><h1>{active.title}</h1><div className="row"><span className={'pill '+(state==='ready'?'live':state==='offline'?'warn':'')} role="status">{statusLabel[state]}</span>{data&&<span className="small muted">Sequence {data.sequence}</span>}</div></div><div className="actions"><button onClick={()=>setShowInvite(v=>!v)} aria-expanded={showInvite} disabled={state==='ended'||state==='denied'}>Mời tham gia</button><button onClick={()=>void refresh()} disabled={busy}>Đồng bộ lại</button><button className="danger-button" disabled={!enabled} onClick={()=>setConfirmEnd(true)}>Kết thúc phiên</button></div></div>
-    {showInvite&&state!=='ended'&&state!=='denied'&&<section className="panel stack invitation"><h2>Mời lớp tham gia</h2>{active.invite?<><div className="join-code" data-testid="join-code">{active.invite.code}</div><p className="muted small">Mã có hiệu lực đến {new Date(active.invite.expiresAt).toLocaleString('vi-VN')}.</p><button onClick={()=>void copy()}>Sao chép mã</button><span role="status" className="small">{copyStatus}</span></>:<p className="muted">Mã chỉ được trả khi tạo phiên, không thể đọc lại từ máy chủ. Nếu đã mất mã, cần bắt đầu phiên mới; chức năng cấp lại mã chưa có.</p>}<p className="muted small">QR và máy chiếu riêng thuộc Feature 004; giao diện tham gia của sinh viên thuộc F001-11.</p></section>}
+    {showInvite&&state!=='ended'&&state!=='denied'&&<section className="panel stack invitation"><h2>Mời lớp tham gia</h2>{active.invite?<><div className="join-code" data-testid="join-code">{active.invite.code}</div><p className="muted small">Mã có hiệu lực đến {new Date(active.invite.expiresAt).toLocaleString('vi-VN')}.</p><button onClick={()=>void copy()}>Sao chép mã</button><span role="status" className="small">{copyStatus}</span></>:<p className="muted">Mã chỉ được trả khi tạo phiên, không thể đọc lại từ máy chủ. Nếu đã mất mã, cần bắt đầu phiên mới; chức năng cấp lại mã chưa có.</p>}<a className="secondary-link" href="/join" target="_blank" rel="noopener noreferrer">Mở trang tham gia</a><p className="muted small">QR và máy chiếu riêng thuộc Feature 004. Sinh viên mở trang tham gia và nhập mã.</p></section>}
     {message&&<p className="notice" role="alert">{message}</p>}
     {syncError&&<p className="error" role="alert">{syncError}</p>}
     {pending&&!busy&&state!=='ended'&&state!=='denied'&&<div className="notice row"><span>Lệnh chưa được xác nhận. Giữ nguyên mã lệnh khi thử lại.</span><button onClick={()=>void execute(pending)}>Thử lại lệnh</button></div>}
@@ -229,31 +231,4 @@ function PresenterView({token,active,back}:{token:string;active:Active;back:()=>
       <div className="stack"><section className="panel stack private"><h2>Slide tiếp theo <span className="pill">Riêng tư</span></h2>{data.nextSlide?<div className="next-preview" data-testid="next-preview"><SlideStage key={data.nextSlide.slideId} slide={data.nextSlide} token={token} sessionId={id} compact/></div>:<p className="muted">Hết bài giảng.</p>}</section><section className="panel stack"><h2>Tương tác lớp</h2><p className="muted">Quiz, câu hỏi và phản hồi sẽ được kết nối ở các feature tương tác. Chưa có số liệu giả lập.</p></section></div>
     </div>:<section className="panel"><p role="status">{state==='offline'?'Chưa nhận được dữ liệu. Chọn Đồng bộ lại.':'Đang tải nội dung phiên…'}</p></section>}
   </div>;
-}
-function SlideStage({slide,token,sessionId,ordinal,compact=false}:{slide:Slide;token:string;sessionId:string;ordinal?:number;compact?:boolean}){
-  const [assetCount,setAssetCount]=useState(4);
-  const ids=slide.authorizedAssetIds.slice(0,assetCount);
-  return <article className={'stage '+(compact?'compact':'')} data-testid={compact?'preview-stage':'current-stage'}><span className="stage-meta">{ordinal===undefined?'PRESENTFLOW':'SLIDE '+String(ordinal).padStart(2,'0')}</span><h3>{slide.title}</h3><p className="preserve">{slide.body}</p>
-    {ids.length>0&&<div className="stage-assets">{ids.map(assetId=><Asset key={assetId} token={token} sessionId={sessionId} assetId={assetId}/>)}</div>}
-    {assetCount<slide.authorizedAssetIds.length&&<button onClick={()=>setAssetCount(n=>n+4)}>Xem thêm tài nguyên ({slide.authorizedAssetIds.length-assetCount})</button>}
-  </article>;
-}
-function Asset({token,sessionId,assetId}:{token:string;sessionId:string;assetId:string}){
-  const [file,setFile]=useState<{url:string;image:boolean}|null>(null);
-  const [error,setError]=useState(false);
-  useEffect(()=>{
-    const abort=new AbortController();let objectUrl='';
-    void (async()=>{
-      try{
-        const r=await response(token,sessionPath(sessionId,'assets/'+assetId),undefined,abort.signal);
-        const blob=await r.blob();if(abort.signal.aborted)return;
-        if(blob.size>8*1024*1024)throw Error('Asset too large');
-        objectUrl=URL.createObjectURL(blob);setFile({url:objectUrl,image:/^image\/(png|jpeg|webp)$/.test(blob.type)&&!r.headers.get('content-disposition')?.startsWith('attachment')});
-      }catch{if(!abort.signal.aborted)setError(true);}
-    })();
-    return()=>{abort.abort();if(objectUrl)URL.revokeObjectURL(objectUrl);};
-  },[token,sessionId,assetId]);
-  if(error)return <span className="asset-status">Không tải được tài nguyên.</span>;
-  if(!file)return <span className="asset-status">Đang tải tài nguyên…</span>;
-  return file.image?<img src={file.url} alt="Tài nguyên slide" className="slide-image"/>:<a className="asset-download" href={file.url} download={'presentflow-'+assetId}>Tải tài liệu</a>;
 }
