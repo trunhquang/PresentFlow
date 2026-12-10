@@ -1,0 +1,100 @@
+name: Feature 001 foundation
+on:
+  pull_request:
+    paths:
+      - 'apps/**'
+      - 'contracts/**'
+      - 'compose.yaml'
+      - '.github/workflows/feature-001-foundation.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/**'
+      - 'contracts/**'
+      - 'compose.yaml'
+      - '.github/workflows/feature-001-foundation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  api-postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: presentflow_ci
+          POSTGRES_PASSWORD: ephemeral_ci_only
+          POSTGRES_DB: presentflow_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U presentflow_ci -d presentflow_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgresql://presentflow_ci:ephemeral_ci_only@127.0.0.1:5432/presentflow_test
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm audit --audit-level=high
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-dependency-lock
+          path: apps/api/package-lock.json
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: apps/web
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-fund
+      - run: npm run build
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm audit --audit-level=high
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-dependency-lock
+          path: apps/web/package-lock.json
+  mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Flutter SDK
+        run: |
+          git clone --depth 1 --branch 3.50.2 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Analyze and widget test
+        working-directory: apps/mobile
+        run: |
+          flutter --version
+          flutter pub get --enforce-lockfile
+          flutter analyze
+          flutter test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-dependency-lock
+          path: apps/mobile/pubspec.lock
