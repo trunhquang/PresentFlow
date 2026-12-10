@@ -49,7 +49,7 @@ test('F001-08 committed outbox with real WebSocket clients, recovery and isolati
     const rsa=await generateKeyPair('RS256');
     const auth=new AuthService(dbPool,createOidcVerifier(oidc,createLocalJWKSet({keys:[{...await exportJWK(rsa.publicKey),kid:'rt-ci',alg:'RS256',use:'sig'}]})));
     const joinKey=randomBytes(32);
-    const baseOptions={pool:dbPool,auth,joinKey,enableRoomSessions:true,enableRealtime:true,socketRecheckMs:60000};
+    const baseOptions={pool:dbPool,auth,joinKey,enableRoomSessions:true,enableRealtime:true,enablePrivateNotes:true,socketRecheckMs:60000};
     assert.throws(()=>buildServer({pool:dbPool,auth,enableRealtime:true}),/Realtime requires/);
     server=buildServer({...baseOptions,realtimePollMs:0});
     let origin=await server.app.listen({host:'127.0.0.1',port:0});
@@ -180,6 +180,19 @@ test('F001-08 committed outbox with real WebSocket clients, recovery and isolati
       assert.equal((await snapshot(sa.id,projector)).releasedSlides,undefined);
       assert.equal(other.events.length,0);assert.equal(sameRoom.events.length,0);
       assert.equal((await snapshot(sb.id,sOther.token)).sequence,0);
+    });
+    await t.test('private note save does not emit shared event or advance lecture sequence',async()=>{
+      const before=[presenter,student,reviewer,projection,other,sameRoom].map(c=>c.events.length);
+      const note='/v1/sessions/'+sa.id+'/slides/'+a.slide(1)+'/note';
+      const saved=await fetch(origin+note,{method:'PUT',headers:{Authorization:'Bearer '+s1.token,'Content-Type':'application/json'},body:JSON.stringify({body:'PRIVATE_REALTIME_TEST',expectedVersion:0})});
+      assert.equal(saved.status,200);assert.deepEqual(await saved.json(),{body:'PRIVATE_REALTIME_TEST',version:1});
+      assert.equal(await dispatcher.runOnce(),0);
+      assert.equal((await snapshot(sa.id,s1.token)).sequence,2);
+      assert.ok(!JSON.stringify(await snapshot(sa.id,s2.token)).includes('PRIVATE_REALTIME_TEST'));
+      const own=await http('GET',note,s2.token);assert.equal(own.status,200);assert.deepEqual(own.data,{body:'',version:0});
+      // Flush loopback event queue; no event is expected (outbox drain was empty).
+      await sleep(30);
+      assert.deepEqual([presenter,student,reviewer,projection,other,sameRoom].map(c=>c.events.length),before);
     });
     await t.test('uncommitted and rolled-back outbox rows are never delivered',async()=>{
       const db=await dbPool.connect();
