@@ -27,7 +27,7 @@ R24 is the combined demo flow across S04–S16 and not a single route; real lapt
 ## Responsive patterns
 - Web >= 1150: sidebar, main stage and right inspector; smaller desktop collapses inspector below; <800: one-column stack and screen selector.
 - Flutter: Material 3 scaffold, scrollable native cards, drawers for review catalog, bottom navigation for quick student actions. Stage 16:9, constrained width on tablet. Teacher controls appear as stacked sections on phone. Actual UX validation required for long translations and text scaling.
-- Live mini-stage must remain visible or easy to return to without hiding primary task controls; web sticks on desktop, stacks on mobile, Flutter stacks above content. Persistent/collapsible overlay is a production design follow-up.
+- Live mini-stage must remain visible or easy to return to without hiding primary task controls; web keeps a collapsible sticky panel on desktop and narrow widths; Flutter pins a collapsible preview above the scrolling content and hides its thumbnail when the keyboard opens. Verify on real small devices; floating PiP remains a design follow-up.
 - Real role-based menus in production; prototype route catalog intentionally exposes all roles for review.
 
 ## State matrix
