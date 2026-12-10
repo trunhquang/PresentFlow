@@ -1,0 +1,35 @@
+# Production implementation — foundation (not a complete product)
+
+`apps/api`, `apps/web`, `apps/mobile` are separate new clients/server. `prototype/` remains the approved UI reference and is not used as an authority.
+
+## Local development
+Requirements: Node 22, Docker Compose, Flutter 3.50.2. Copy .env.example to .env and fill a local password; export DATABASE_URL into your shell (the application does not automatically load .env). Never use production credentials in tests.
+
+```sh
+docker compose up -d --wait postgres
+cd apps/api
+npm install
+npm run build
+npm run migrate
+npm start
+```
+The API defaults to 127.0.0.1:3001. GET /healthz, GET /readyz. Socket connections fail closed until authentication is integrated. No public slide API yet. For a separate disposable test database export TEST_DATABASE_URL then npm test. Without TEST_DATABASE_URL the DB integration test is skipped.
+
+In a separate terminal:
+```sh
+cd apps/web
+npm install
+npm run dev
+```
+Next.js shell at http://localhost:3000. It contains no embedded slide data. Not yet connected to room APIs.
+
+```sh
+cd apps/mobile
+flutter create --platforms=android,ios,web --project-name presentflow_mobile .
+flutter pub get
+flutter run
+flutter test
+```
+Flutter platform wrappers are not committed yet. The native shell is not the 18-screen production app. Future tasks implement them incrementally following prototype/ and DESIGN.md. iOS build requires macOS/Xcode.
+
+CI workflow runs API with real PostgreSQL, Node socket compatibility, web build and mobile widget checks. Direct version pins are initial; lock artifacts and lint are required before the foundation task can be signed off.
