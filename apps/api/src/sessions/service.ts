@@ -44,6 +44,36 @@ export class RoomSessionService {
   }
   async countJoinAttempt(ip:string){await consumeJoinAttempt(this.pool,this.joinKey,ip);}
 
+  async workspace(principal:Principal){
+    return this.transaction(async db=>{
+      const owner=await this.auth.requireTeacher(principal,db,true);
+      // Bound the response and lock the selected rooms against owner changes.
+      // Return only metadata, never codes, digests, note bodies or slide content.
+      const rooms=await db.query<{id:string;name:string}>(
+        'SELECT id,name FROM rooms WHERE owner_user_id=$1 ORDER BY created_at DESC,id LIMIT 101 FOR SHARE',[owner]);
+      const selected=rooms.rows.slice(0,100),ids=selected.map(r=>r.id);
+      const revisions=await db.query<{id:string;room_id:string;title:string;revision:number}>(`
+        SELECT v.id,v.room_id,d.title,v.revision FROM deck_revisions v
+        JOIN decks d ON (d.id,d.room_id)=(v.deck_id,v.room_id)
+        WHERE v.room_id=ANY($1::uuid[]) AND v.approved_at IS NOT NULL
+        ORDER BY v.approved_at DESC,v.id LIMIT 201
+      `,[ids]);
+      const active=await db.query<{id:string;room_id:string;title:string}>(`
+        SELECT s.id,s.room_id,d.title FROM sessions s
+        JOIN memberships m ON (m.session_id,m.room_id)=(s.id,s.room_id)
+        JOIN deck_revisions v ON (v.id,v.room_id)=(s.deck_revision_id,s.room_id)
+        JOIN decks d ON (d.id,d.room_id)=(v.deck_id,v.room_id)
+        WHERE s.room_id=ANY($1::uuid[]) AND s.state='live'
+          AND m.user_id=$2 AND m.role='host' AND m.revoked_at IS NULL
+        ORDER BY s.created_at DESC,s.id LIMIT 201
+      `,[ids,owner]);
+      return {rooms:selected.map(r=>({roomId:r.id,name:r.name})),
+        revisions:revisions.rows.slice(0,200).map(r=>({revisionId:r.id,roomId:r.room_id,title:r.title,revision:r.revision})),
+        sessions:active.rows.slice(0,200).map(r=>({sessionId:r.id,roomId:r.room_id,title:r.title})),
+        limited:rooms.rows.length>100||revisions.rows.length>200||active.rows.length>200};
+    });
+  }
+
   async createRoom(principal:Principal,name:string){
     const clean=label(name,120);
     return this.transaction(async db=>{
