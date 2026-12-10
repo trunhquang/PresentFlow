@@ -111,7 +111,7 @@ function ReviewStage({join,slideId,initial,ordinal,accessError,connection}:{join
   const [slide,setSlide]=useState<Slide|null>(initial??null);
   const [error,setError]=useState('');
   const [attempt,setAttempt]=useState(0);
-  const online=connection==='live'||connection==='http';
+  const online=connection!=='offline';
   // The component is keyed by slide ID. Stale requests cannot replace the
   // chosen review slide after selection changes or session termination.
   useEffect(()=>{

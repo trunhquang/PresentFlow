@@ -25,7 +25,7 @@ export function useParticipantSync(join:JoinResult,socketOrigin:string,terminate
   useEffect(()=>{
     const {token,sessionId}=join;
     let current=join.snapshot,watermark=current.sequence;
-    let stopped=false,running=false,dirty=false,socketReady=false,failures=0,lastAttempt=0;
+    let stopped=false,running=false,dirty=false,socketReady=false,failures=0,lastAttempt=0,nextConnectAt=0;
     let retry:ReturnType<typeof setTimeout>|undefined;
     let controller:AbortController|undefined;
     let socket:Socket|undefined;
@@ -46,7 +46,7 @@ export function useParticipantSync(join:JoinResult,socketOrigin:string,terminate
       retry=setTimeout(()=>{retry=undefined;requestRefresh();},Math.min(4000,250*2**Math.min(failures,4)));
     }
     function connect(){
-      if(!stopped&&navigator.onLine&&socket&&!socket.connected&&!socket.active)socket.connect();
+      if(!stopped&&navigator.onLine&&socket&&!socket.connected&&!socket.active&&Date.now()>=nextConnectAt){nextConnectAt=Date.now()+2000;socket.connect();}
     }
     function requestRefresh(){
       if(stopped)return;
@@ -66,6 +66,7 @@ export function useParticipantSync(join:JoinResult,socketOrigin:string,terminate
           try{
             const raw=await api<unknown>(token,sessionPath(sessionId,'snapshot'),undefined,controller.signal);
             if(stopped)return;
+            if(!navigator.onLine){setConnection('offline');return;}
             if(isExpired()){finish('expired');return;}
             const next=acceptSnapshot(current,parseSnapshot(raw,sessionId),watermark);
             if(!next){failures++;setConnection('syncing');retryLater();continue;}
@@ -91,16 +92,16 @@ export function useParticipantSync(join:JoinResult,socketOrigin:string,terminate
     }
     function lost(){
       if(stopped)return;
-      socketReady=false;
+      socketReady=false;nextConnectAt=Date.now()+2000;
       setConnection(navigator.onLine?'syncing':'offline');requestRefresh();
     }
     function online(){
       if(stopped)return;
-      setConnection('syncing');requestRefresh();connect();
+      nextConnectAt=0;setConnection('syncing');requestRefresh();connect();
     }
     function offline(){
       if(stopped)return;
-      socketReady=false;setConnection('offline');socket?.disconnect();
+      socketReady=false;setConnection('offline');controller?.abort();socket?.disconnect();
     }
     function visible(){if(document.visibilityState==='visible')requestRefresh();}
     refreshRef.current=requestRefresh;

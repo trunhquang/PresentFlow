@@ -21,7 +21,8 @@ Evidence: PR #4 locked-install CI 48504766903; PR #5 combined CI 48505182561. Fl
 - [x] F001-09 Notes API with membership isolation, version conflict and local retry semantics.
 ## Phase 2: web
   Evidence: PR #10 merged 2ff39a6; CI 48515543774 (79 API tests), main 48516681141 green.
-- [ ] F001-10 Build responsive teacher room/session and presenter navigation using DESIGN.md; use API rather than prototype localStorage.
+- [x] F001-10 Build responsive teacher room/session and presenter navigation using DESIGN.md; use API rather than prototype localStorage.
+  Evidence: PR #11 merged a5846d2, PR CI 48518283062 (80 API tests and real Chromium Presenter E2E; artifact 16390317441).
 - [ ] F001-11 Implement participant join/live/review with released-only navigation, pinned collapsible mini-stage, Go Live, offline and stale-event recovery.
 - [ ] F001-12 Integrate notes/materials with draft preservation, loading/error/empty states; keyboard/touch/responsive tests.
 ## Phase 3: Flutter
