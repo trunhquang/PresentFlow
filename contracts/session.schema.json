@@ -287,6 +287,70 @@
           "type": "string"
         }
       }
+    },
+    "presenter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sessionId",
+        "sequence",
+        "currentSlide",
+        "speakerNotes",
+        "nextSlide",
+        "outline"
+      ],
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "currentSlide": {
+          "$ref": "#/$defs/slide"
+        },
+        "speakerNotes": {
+          "type": "string"
+        },
+        "nextSlide": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/slide"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outline": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "slideId",
+              "ordinal",
+              "title"
+            ],
+            "properties": {
+              "slideId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "ordinal": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

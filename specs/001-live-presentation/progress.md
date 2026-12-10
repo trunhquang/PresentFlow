@@ -21,3 +21,6 @@ PR #4 foundation merged be2bf2c (locked-install CI 48504766903); PR #5 auth merg
 
 ## F001-06 — Slide release
 PR #6 merged a73dd07 after CI 48506204321 (40/40 API tests, Web and Mobile PASS). F001-05 accepted for source scope. Implement slide commands with transactional release, sequence, idempotency and outbox; matching CI/review pending. No arbitrary resource route or outbox delivery yet.
+
+## F001-07 — Slide and asset access
+PR #7 merged 1209ca2, CI 48508713791 passed 49 API tests and Web/Mobile. F001-06 accepted in source scope. F001-07 adds separately gated single-slide and private presenter DTO routes, authorized byte retrieval through bounded local content-addressed storage, integrity verification, no-store and media guards. Matching CI pending. S3 deployment adapter and original document conversion/sanitization remain integration gates; PDF pages served as per-page raster output only.

@@ -96,9 +96,9 @@ export class AuthService {
   // Policy primitive for a specific slide. No content is returned. Authorization
   // and protected retrieval must be atomic when F001-07 implements the route.
   async requireSlide(principal: Principal, sessionId: string, slideId: string,
-      capability: 'slide'|'asset'|'note', db: Queryable = this.pool): Promise<SessionAccess> {
+      capability: 'slide'|'asset'|'note', db: Queryable = this.pool, lock: 'none'|'read' = 'none'): Promise<SessionAccess> {
     if (!uuidPattern.test(slideId)) throw notFound();
-    const access=await this.requireSession(principal,sessionId,capability,db);
+    const access=await this.requireSession(principal,sessionId,capability,db,lock);
     if (access.role==='projector' && slideId!==access.currentSlideId) throw notFound();
     const {rows}=await db.query(`
       SELECT 1 FROM sessions s JOIN slides d ON d.revision_id=s.deck_revision_id
