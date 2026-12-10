@@ -41,7 +41,7 @@ test('F001-04 real PostgreSQL authorization, signed JWTs, HTTP and Socket.IO', {
     const rsa=await generateKeyPair('RS256');
     const jwks=createLocalJWKSet({keys:[{...await exportJWK(rsa.publicKey),kid:'auth-ci',alg:'RS256',use:'sig'}]});
     const verify=createOidcVerifier(config,jwks);
-    const token=async(subject:string)=>new SignJWT({role:'host',groups:['admin']})
+    const token=async(subject:string)=>new SignJWT({role:'host',groups:['admin'],client_id:'presentflow-web',jti:randomUUID()})
       .setProtectedHeader({alg:'RS256',typ:'at+jwt',kid:'auth-ci'})
       .setIssuer(config.issuer).setAudience(config.audience).setSubject(subject)
       .setIssuedAt().setExpirationTime('10m').sign(rsa.privateKey);
@@ -183,13 +183,15 @@ test('F001-04 real PostgreSQL authorization, signed JWTs, HTTP and Socket.IO', {
     });
     await t.test('join attempt limits are atomic across pool clients, with global cap',async()=>{
       const secret=randomBytes(32);
-      const attempts=await Promise.allSettled(Array.from({length:11},()=>consumeJoinAttempt(pool,secret,'192.0.2.11')));
-      assert.equal(attempts.filter(x=>x.status==='fulfilled').length,10);
+      const source=createHmac('sha256',secret).update('source:v1:').update('192.0.2.11').digest();
+      await pool.query("INSERT INTO join_attempt_windows(scope,key_digest,window_start,attempts) VALUES('source',$1,date_trunc('minute',clock_timestamp()),119)",[source]);
+      const attempts=await Promise.allSettled(Array.from({length:3},()=>consumeJoinAttempt(pool,secret,'192.0.2.11')));
+      assert.equal(attempts.filter(x=>x.status==='fulfilled').length,1);
       const rejected=attempts.find(x=>x.status==='rejected');
       assert.ok(rejected&&rejected.status==='rejected'&&status(429)(rejected.reason));
       await consumeJoinAttempt(pool,secret,'192.0.2.12');
       const global=createHmac('sha256',secret).update('join-global:v1').digest();
-      await pool.query("INSERT INTO join_attempt_windows(scope,key_digest,window_start,attempts) VALUES('global',$1,date_trunc('minute',clock_timestamp()),600) ON CONFLICT (scope,key_digest,window_start) DO UPDATE SET attempts=600",[global]);
+      await pool.query("INSERT INTO join_attempt_windows(scope,key_digest,window_start,attempts) VALUES('global',$1,date_trunc('minute',clock_timestamp()),1200) ON CONFLICT (scope,key_digest,window_start) DO UPDATE SET attempts=1200",[global]);
       await assert.rejects(consumeJoinAttempt(pool,secret,'192.0.2.13'),status(429));
       await assert.rejects(consumeJoinAttempt(pool,secret,'forged-source'),status(429));
     });
