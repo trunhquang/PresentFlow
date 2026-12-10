@@ -27,3 +27,6 @@ PR #7 merged 1209ca2, CI 48508713791 passed 49 API tests and Web/Mobile. F001-06
 
 ## F001-08 — Realtime synchronization
 PR #8 merged 147bee8; PR CI 48511912583 and main CI 48512419928 passed. F001-07 source scope accepted, with cloud adapter/ingestion follow-ups. Realtime dispatcher and socket subscriptions implemented, exact matching CI pending. Single API instance, explicit default-off flag, metadata-only hints, snapshot recovery. F001-09 onward remain open.
+
+## F001-09 — Private Notes
+PR #9 merged e2c94b8 after PR CI 48514121330 (68/68 API tests, Web/Mobile PASS). F001-08 source scope accepted. F001-09 uses existing membership/release-constrained notes table, atomic version compare-and-set, safe convergent retry and independent default-off API. Matching CI pending. Web/Flutter local draft UI remains F001-12/14/15.

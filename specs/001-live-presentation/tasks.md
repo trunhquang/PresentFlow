@@ -16,7 +16,8 @@ Evidence: PR #4 locked-install CI 48504766903; PR #5 combined CI 48505182561. Fl
   Evidence: PR #7 merged 1209ca2, CI 48508713791 (49 API tests, Web/Mobile green).
 - [x] F001-07 Authorized slide and asset retrieval, private host notes/preview DTO; no deck preload (US6).
   Evidence: PR #8 merged 147bee8, CI 48511912583 (59 API tests) and main push 48512419928 green. Cloud storage/import remain follow-up.
-- [ ] F001-08 Socket authenticated subscription, minimal event after commit, outbox recovery, session-scoped reconnect; socket cross-room/auth negative tests.
+- [x] F001-08 Socket authenticated subscription, minimal event after commit, outbox recovery, session-scoped reconnect; socket cross-room/auth negative tests.
+  Evidence: PR #9 merged e2c94b8, CI 48514121330 (68 API tests, Web/Mobile green). Single instance; client integration later.
 - [ ] F001-09 Notes API with membership isolation, version conflict and local retry semantics.
 ## Phase 2: web
 - [ ] F001-10 Build responsive teacher room/session and presenter navigation using DESIGN.md; use API rather than prototype localStorage.

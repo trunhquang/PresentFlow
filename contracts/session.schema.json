@@ -268,7 +268,8 @@
         },
         "expectedVersion": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 2147483647
         }
       }
     },
@@ -362,6 +363,25 @@
         "sessionId": {
           "type": "string",
           "format": "uuid"
+        }
+      }
+    },
+    "note": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "body",
+        "version"
+      ],
+      "properties": {
+        "body": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
         }
       }
     }
