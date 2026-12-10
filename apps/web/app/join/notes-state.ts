@@ -16,6 +16,7 @@ export function edit(e:Entry,body:string,now:number):Entry{
   return {...e,draft:body,due:now+800,error:e.blocked?e.error:''};
 }
 export function readResult(e:Entry,remote:Note,now:number):Entry{
+  if(e.conflict&&remote.version<e.conflict.version)throw Error('REGRESSING_VERSION');
   if(e.ack&&remote.version<e.ack.version)throw Error('REGRESSING_VERSION');
   if(e.ack&&remote.version===e.ack.version&&remote.body!==e.ack.body)throw Error('CHANGED_VERSION');
   const base={...e,busy:false,needsRead:false,error:'',due:now};

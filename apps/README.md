@@ -42,3 +42,6 @@ Set ENABLE_PRIVATE_NOTES_API=true alongside ENABLE_ROOM_SESSION_API=true. GET/PU
 
 ## Web Participant (F001-11)
 Open /join and use a real session join code. Enable room/session, slide/asset and realtime API flags. Set PF_API_ORIGIN to backend HTTP(S), PF_SOCKET_ORIGIN to browser-reachable HTTPS origin (loopback HTTP in local dev) or route same-origin /socket.io/ upgrades at reverse proxy. Tokens in memory only; no role switching or offline prefetch. Current HTTP bridge shares backend source join quota; deployment edge rate limits and burst sizing must be verified. Browser E2E uses real Socket.IO and PostgreSQL synthetic test identities. See docs/implementation/F001-11-web-participant.md.
+
+## Web Notes & Materials (F001-12)
+Enable ENABLE_PRIVATE_NOTES_API=true alongside existing participant API flags. Open /join, select Ghi chú or Tài liệu. Note drafts in memory survive slide switching and temporary network loss only; no cross-reload persistence. Explicit conflict choices; selected released materials only. See docs/implementation/F001-12-web-notes-materials.md.

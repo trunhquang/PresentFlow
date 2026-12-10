@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useState,useRef} from 'react';
-import {api,response,explain,sessionPath,type Slide} from '../api';
+import {api,response,ApiError,explain,sessionPath,type Slide} from '../api';
 import {parseSlide,type JoinResult} from './state';
 
 type Access=(e:unknown)=>void;
@@ -18,7 +18,7 @@ export function Materials({join,slideId,ordinal,initial,online,accessError}:{joi
         const s=parseSlide(await api<unknown>(join.token,sessionPath(join.sessionId,'slides/'+slideId),undefined,abort.signal));
         if(s.slideId!==slideId)throw Error('INVALID_RESPONSE');
         if(!abort.signal.aborted){setSlide(s);setError('');}
-      }catch(e){if(!abort.signal.aborted){setError(explain(e));accessError(e);}}
+      }catch(e){if(!abort.signal.aborted){setError(explain(e));if(e instanceof ApiError&&[401,403,404,409].includes(e.status)){setSlide(null);setSelected(null);}accessError(e);}}
     })();
     return()=>abort.abort();
   },[join,slideId,online,accessError,attempt]);

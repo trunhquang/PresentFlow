@@ -38,8 +38,8 @@ function png(){
   const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(1,0);ihdr.writeUInt32BE(1,4);ihdr[8]=8;ihdr[9]=2;
   return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('IDAT',deflateSync(Buffer.from([0,++color,20,40]))),chunk('IEND',Buffer.alloc(0))]);
 }
-async function seed(owner,name,title,approved=true,existingRoom){
-  const room=existingRoom??randomUUID(),deck=randomUUID(),revision=randomUUID(),slides=[],assets=[];
+async function seed(owner,name,title,approved=true,existingRoom,notesFixture=false){
+  const room=existingRoom??randomUUID(),deck=randomUUID(),revision=randomUUID(),slides=[],assets=[],attachments=[];
   const db=await pool.connect();
   try{
     await db.query('BEGIN');
@@ -51,22 +51,32 @@ async function seed(owner,name,title,approved=true,existingRoom){
       await db.query('INSERT INTO slides(id,revision_id,ordinal,title,body,speaker_notes) VALUES($1,$2,$3,$4,$5,$6)',[id,revision,n,'Slide '+n+' — Kiến trúc phần mềm','Nội dung kiểm thử '+n,'PRIVATE_NOTES_'+n]);
     }
     if(approved){
-      for(const slide of slides){
+      for(const [index,slide] of slides.entries()){
+        if(notesFixture&&index===1){assets.push(null);continue;}
         const bytes=png(),key=contentKey(bytes),asset=randomUUID();assets.push(asset);
         await writeFile(join(root,key.slice(7)),bytes,{mode:0o600});
         await db.query("INSERT INTO assets(id,slide_id,object_key,media_type,kind) VALUES($1,$2,$3,'image/png','image')",[asset,slide,key]);
       }
+      if(notesFixture){
+        for(const index of [0,2]){
+          const bytes=Buffer.from(index===0?'Tài liệu được công bố — <script>không thực thi</script>':'LOCKED_MATERIAL_SECRET','utf8');
+          const key=contentKey(bytes),asset=randomUUID();attachments.push(asset);
+          await writeFile(join(root,key.slice(7)),bytes,{mode:0o600});
+          await db.query("INSERT INTO assets(id,slide_id,object_key,media_type,kind) VALUES($1,$2,$3,'text/plain','attachment')",[asset,slides[index],key]);
+        }
+      }
     }
     if(approved)await db.query('UPDATE deck_revisions SET approved_at=now() WHERE id=$1',[revision]);
-    await db.query('COMMIT');return {room,revision,slides,assets};
+    await db.query('COMMIT');return {room,revision,slides,assets,attachments};
   }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
 }
 const deck=await seed(host.id,'Lớp SE01','TicketBox — Giữ ghế');
 await seed(host.id,'','DRAFT_NOT_VISIBLE',false,deck.room);
 const other=await seed(foreign.id,'FOREIGN_ROOM','FOREIGN_DECK');
-const {app}=buildServer({pool,auth,joinKey:randomBytes(32),enableRoomSessions:true,enableSlideAssets:true,assetStore:await FileAssetStore.open(root),enableRealtime:true});
+const notesDeck=await seed(host.id,'Notes Lab','Ghi chú & tài liệu',true,undefined,true);
+const {app}=buildServer({pool,auth,joinKey:randomBytes(32),enableRoomSessions:true,enableSlideAssets:true,assetStore:await FileAssetStore.open(root),enableRealtime:true,enablePrivateNotes:true});
 const origin=await app.listen({host:'127.0.0.1',port:3101});
-await writeFile(fixture,JSON.stringify({host:host.token,foreign:foreign.token,unentitled:unentitled.token,deck,other,origin}),{mode:0o600});
+await writeFile(fixture,JSON.stringify({host:host.token,foreign:foreign.token,unentitled:unentitled.token,deck,other,notesDeck,origin}),{mode:0o600});
 console.log('Presenter CI fixture ready');
 async function close(){await app.close();await pool.end();await rm(root,{recursive:true,force:true});}
 process.once('SIGTERM',()=>void close());process.once('SIGINT',()=>void close());
