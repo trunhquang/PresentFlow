@@ -1,2 +1,4 @@
 # Agent instructions
 Read README.md, DESIGN.md, docs/PRD.md, docs/ARCHITECTURE.md, docs/QA.md and constitution before coding. PRD v2 is source of truth; every spec/task references requirement IDs. Do not defer AI or projector from P0. Never preload locked slides/answers. Use one feature branch/PR at a time; tests and evidence before marking complete. Do not commit API keys, student information or private attachments. Record assumptions and deviations. UI implementation follows Focus Classroom, accessible controls, separate projector, independent viewer workspace. No production-ready claims without tests.
+
+Design gate: review `prototype/README.md` and `docs/UI-UX-SCREEN-MAP.md` before implementation. Web + Flutter mobile are first-class clients; share API contracts and server policy, not duplicated authority. Preserve design review prototypes as fixtures, not production code. Only begin feature implementation after UI/UX review approval.
