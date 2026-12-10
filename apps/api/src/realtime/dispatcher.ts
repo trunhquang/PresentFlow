@@ -81,7 +81,11 @@ export class RealtimeDispatcher {
 
   private async drain(client:PoolClient):Promise<number>{
     let processed=0;
+    const blockedSessions=new Set<string>();
+    let firstError:unknown;
+    let failed=false;
     for(let i=0;i<MAX_BATCH&&this.accepting;i++){
+      let selected:OutboxRow|undefined;
       await client.query('BEGIN');
       try{
         await client.query("SET LOCAL lock_timeout='1500ms'");
@@ -90,13 +94,13 @@ export class RealtimeDispatcher {
         // sequence for each session, independent of transaction start times.
         const r=await client.query<OutboxRow>(`
           SELECT o.session_id,o.sequence,o.event_type FROM outbox o
-          WHERE o.published_at IS NULL AND NOT EXISTS(
+          WHERE o.published_at IS NULL AND NOT (o.session_id=ANY($1::uuid[])) AND NOT EXISTS(
             SELECT 1 FROM outbox p WHERE p.session_id=o.session_id
               AND p.published_at IS NULL AND p.sequence<o.sequence
           )
           ORDER BY o.created_at,o.session_id,o.sequence LIMIT 1 FOR UPDATE OF o SKIP LOCKED
-        `);
-        const row=r.rows[0];
+        `,[[...blockedSessions]]);
+        const row=r.rows[0];selected=row;
         if(!row){await client.query('COMMIT');break;}
         const current=(await client.query<{state:'live'|'ended';sequence:string}>(
           'SELECT state,sequence FROM sessions WHERE id=$1 FOR SHARE',[row.session_id])).rows[0];
@@ -118,9 +122,14 @@ export class RealtimeDispatcher {
         await client.query('COMMIT');processed++;
       }catch(error){
         try{await client.query('ROLLBACK');}catch{this.connectionLost();}
-        throw error;
+        if(!selected||!this.accepting)throw error;
+        // A failing row remains pending. Do not skip ahead within its session,
+        // but allow other sessions to progress in this batch. Retry next poll.
+        blockedSessions.add(selected.session_id);
+        if(!failed){firstError=error;failed=true;}
       }
     }
+    if(failed)throw firstError;
     return processed;
   }
   private async deliver(client:PoolClient,event:SessionEvent){
