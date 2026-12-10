@@ -44,13 +44,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: if test -f package-lock.json; then npm ci; else npm install --no-fund; fi
+      - run: npm ci --no-fund
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm audit --audit-level=high
-      - name: Export public dependency lock for review
-        run: node -e "const s=require('fs').readFileSync('package-lock.json').toString('base64'); for(let i=0;i<s.length;i+=1500)console.log('PF_LOCK:'+s.slice(i,i+1500))"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -69,13 +67,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: if test -f package-lock.json; then npm ci; else npm install --no-fund; fi
+      - run: npm ci --no-fund
       - run: npm run build
       - run: npm run lint
       - run: npm run typecheck
       - run: npm audit --audit-level=high
-      - name: Export public dependency lock for review
-        run: node -e "const s=require('fs').readFileSync('package-lock.json').toString('base64'); for(let i=0;i<s.length;i+=1500)console.log('PF_LOCK:'+s.slice(i,i+1500))"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -94,12 +90,9 @@ jobs:
         working-directory: apps/mobile
         run: |
           flutter --version
-          flutter pub get
+          flutter pub get --enforce-lockfile
           flutter analyze
           flutter test
-      - name: Export public dependency lock for review
-        working-directory: apps/mobile
-        run: base64 -w 1500 pubspec.lock | sed 's/^/PF_LOCK:/'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
