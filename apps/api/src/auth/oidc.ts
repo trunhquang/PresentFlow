@@ -39,11 +39,13 @@ export function createOidcVerifier(config: OidcConfig, keys?: JWTVerifyGetKey): 
         audience: config.audience,
         algorithms: ['RS256'],
         typ: 'at+jwt',
-        requiredClaims: ['iss','sub','aud','iat','exp'],
+        requiredClaims: ['iss','sub','aud','iat','exp','client_id','jti'],
         maxTokenAge: 3600,
         clockTolerance: 0,
       });
       if (typeof payload.sub !== 'string' || !payload.sub.trim() || payload.sub.length > 512 ||
+          typeof payload.client_id !== 'string' || !payload.client_id.trim() || payload.client_id.length > 512 ||
+          typeof payload.jti !== 'string' || !payload.jti.trim() || payload.jti.length > 512 ||
           typeof payload.exp !== 'number' || typeof payload.iat !== 'number' ||
           !Number.isSafeInteger(payload.exp) || !Number.isSafeInteger(payload.iat) ||
           payload.exp <= payload.iat || payload.exp - payload.iat > 3600 ||
