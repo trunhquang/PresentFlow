@@ -148,7 +148,7 @@ test('F001-08 committed outbox with real WebSocket clients, recovery and isolati
     let presenter:Client,student:Client,reviewer:Client,projection:Client,other:Client,sameRoom:Client;
     await t.test('single-instance guard, handshake denies wrong scope and server owns subscriptions',async()=>{
       const competing=buildServer({...baseOptions,realtimePollMs:0});
-      try{await assert.rejects(competing.app.ready(),/exactly one active API instance/);}
+      try{await assert.rejects(async()=>{await competing.app.ready();},/exactly one active API instance/);}
       finally{await competing.app.close().catch(()=>{});}
       assert.equal(await dispatcher.runOnce(),3);
       for(const data of [{},{token:'fake',sessionId:sa.id},{token:s1.token,sessionId:sb.id},{token:s1.token,sessionId:same.id},{token:foreign.token,sessionId:sa.id}]){
