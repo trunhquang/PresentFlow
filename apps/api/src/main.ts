@@ -12,12 +12,13 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invali
 const verifier=createOidcVerifier(oidcConfig(process.env));
 const joinKey=joinSecret(process.env.JOIN_CODE_HMAC_SECRET);
 const enableRoomSessions=process.env.ENABLE_ROOM_SESSION_API==='true';
+const enablePrivateNotes=process.env.ENABLE_PRIVATE_NOTES_API==='true';
 const enableRealtime=process.env.ENABLE_REALTIME_API==='true';
 const enableSlideAssets=process.env.ENABLE_SLIDE_ASSET_API==='true';
 const assetStore=enableSlideAssets?await FileAssetStore.open(process.env.PRIVATE_ASSET_ROOT??''):undefined;
 const pool = new Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 3000, query_timeout: 3000 });
 const auth=new AuthService(pool,verifier);
-const { app } = buildServer({ pool, auth, joinKey, enableRoomSessions, enableSlideAssets, assetStore, enableRealtime, logger: true });
+const { app } = buildServer({ pool, auth, joinKey, enableRoomSessions, enableSlideAssets, assetStore, enableRealtime, enablePrivateNotes, logger: true });
 if(enableRoomSessions){
   const prune=()=>{void pruneJoinAttempts(pool).catch(()=>app.log.warn('Join rate-limit maintenance failed'));};
   prune();

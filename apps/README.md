@@ -36,3 +36,6 @@ CI workflow runs API with real PostgreSQL, Node socket compatibility, web build 
 
 ## Realtime (F001-08)
 Enable ENABLE_REALTIME_API=true only alongside ENABLE_ROOM_SESSION_API=true. A dedicated database connection holds a single-instance advisory lock; use exactly one API replica, not transaction-pooling middleware for that connection. Socket.IO auth {token,sessionId}; subscribe to session.ready and change/end hints before connecting, fetch authorized HTTP snapshot on every connect/reconnect/gap/disconnect and periodically while visible. No payload contains slide or private content. Outbox is durable; published_at means enqueue attempted, not delivery acknowledgement. Redis/multi-instance coordination, load testing and browser/Flutter integrations remain future work.
+
+## Private Notes (F001-09)
+Set ENABLE_PRIVATE_NOTES_API=true alongside ENABLE_ROOM_SESSION_API=true. GET/PUT /v1/sessions/:id/slides/:slideId/note only for the active participant's own released slide. Use body/version, expectedVersion for compare-and-set. No note events or host access. On lost response retry same body/base version; on 409 keep draft and fetch own current note for explicit conflict handling. See docs/security/F001-09-private-notes.md; actual Web/Flutter draft persistence is not implemented yet.
