@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.next/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.dart_tool/
+.flutter-plugins-dependencies
+build/
+coverage/
+prototype/web/evidence/
+prototype/web/server.log
+.DS_Store
