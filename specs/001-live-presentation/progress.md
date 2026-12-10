@@ -6,8 +6,10 @@ Date: 2026-12-10.
 - F001-01: In progress — dependency candidates pinned, ADR authored, Fastify/Socket.IO tests and Flutter package selection. Lock artifacts and actual results pending.
 - F001-02: In progress — initial three app shells, JSON Schema baseline, Compose and environment template, CI. No production auth/room API yet; lint, platform wrappers and lock reproducibility pending.
 - F001-03: In progress — initial SQL migration, checksum runner and synthetic DB fixture/negative tests. Awaiting real database CI and further review of approved revision immutability.
-- F001-04 through F001-19: Not started. No task is marked complete until evidence satisfies its acceptance criteria.
+- F001-04: In progress — identity verifier, scoped opaque credentials, database rate limiter and shared authorization policy, protected auth/me and socket handshake; tests submitted. F001-05 through F001-19: Not started. No task is marked complete until evidence satisfies its acceptance criteria.
 
 All evidence comes from CI results, not inferred from committed code. This is the first implementation slice, not release-ready software.
 
 Initial foundation CI 48499483992: Web PASS; API typecheck and 4/4 tests PASS, npm audit FAIL (transitive ws high); Mobile dependency install PASS, analyzer FAIL (two deprecated Material imports; widget test did not run). Fixes submitted for ws and Material migration; matching CI verification pending. No completion claims yet.
+
+Foundation CI 48499790112 on 11f0f43 passed all three jobs (API/PostgreSQL, Next.js, Flutter). Lock artifacts available; foundation still draft pending lockfile, lint and immutability acceptance. Authentication branch is stacked on foundation. F001-04 CI and independent review pending; no room/live/resource routes opened.
