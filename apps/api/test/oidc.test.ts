@@ -15,7 +15,7 @@ test('OIDC access tokens: verify real signatures and reject wrong issuer, audien
   const jwks=createLocalJWKSet({keys:[{...await exportJWK(keys.publicKey),kid:'k1',alg:'RS256',use:'sig'}]});
   const verify=createOidcVerifier(config,jwks);
   const now=Math.floor(Date.now()/1000);
-  const base={iss:config.issuer,aud:config.audience,sub:'subject-1',iat:now,exp:now+600,role:'admin'};
+  const base={iss:config.issuer,aud:config.audience,sub:'subject-1',iat:now,exp:now+600,client_id:'presentflow-web',jti:'token-1',role:'admin'};
   const sign=(claims:Record<string,unknown>,typ='at+jwt',key=keys.privateKey)=>
     new SignJWT(claims).setProtectedHeader({alg:'RS256',kid:'k1',typ}).sign(key);
   await t.test('valid access token resolves identity only',async()=>{
@@ -23,6 +23,8 @@ test('OIDC access tokens: verify real signatures and reject wrong issuer, audien
   });
   const {exp:_exp,...noExpiry}=base;
   const {sub:_sub,...noSubject}=base;
+  const {client_id:_client,...noClient}=base;
+  const {jti:_jti,...noJti}=base;
   const cases:Array<[string,()=>Promise<string>]>=[
     ['wrong key',()=>sign(base,'at+jwt',wrong.privateKey)],
     ['wrong issuer',()=>sign({...base,iss:'https://other.example.test'})],
@@ -32,6 +34,8 @@ test('OIDC access tokens: verify real signatures and reject wrong issuer, audien
     ['not yet valid',()=>sign({...base,nbf:now+300})],
     ['missing expiration',()=>sign(noExpiry)],
     ['missing subject',()=>sign(noSubject)],
+    ['missing client_id',()=>sign(noClient)],
+    ['missing jti',()=>sign(noJti)],
     ['overlong lifetime',()=>sign({...base,exp:now+7200})],
     ['future issued-at',()=>sign({...base,iat:now+60})],
     ['disallowed HMAC algorithm',()=>new SignJWT(base).setProtectedHeader({alg:'HS256',typ:'at+jwt',kid:'k1'}).sign(randomBytes(32))],
