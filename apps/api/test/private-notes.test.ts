@@ -103,9 +103,9 @@ test('F001-09 real PostgreSQL private notes, optimistic versioning and retry',{s
       await db.query("INSERT INTO memberships(id,session_id,room_id,role,display_name) VALUES($1,$2,$3,'projector','Projector')",[pm,sa.id,roomA]);
       await db.query("INSERT INTO guest_credentials(id,membership_id,session_id,member_role,token_hash,expires_at) VALUES($1,$2,$3,'projector',$4,now()+interval '1 hour')",[randomUUID(),pm,sa.id,tokenDigest(projector)]);
     });
-    const path=(slide=a.first,session=sa.id)=>'/v1/sessions/'+session+'/slides/'+slide+'/note';
-    const get=(token=student.token,slide=a.first,session=sa.id)=>http('GET',path(slide,session),token);
-    const put=(body:string,expectedVersion:number,token=student.token,slide=a.first,session=sa.id)=>
+    const path=(slide:string=a.first,session:string=sa.id)=>'/v1/sessions/'+session+'/slides/'+slide+'/note';
+    const get=(token=student.token,slide:string=a.first,session:string=sa.id)=>http('GET',path(slide,session),token);
+    const put=(body:string,expectedVersion:number,token=student.token,slide:string=a.first,session:string=sa.id)=>
       http('PUT',path(slide,session),token,{body,expectedVersion});
     function result(r:HttpResult,body:string,version:number){
       assert.equal(r.status,200,r.text);assert.deepEqual(r.data,{body,version});assert.equal(r.headers.get('cache-control'),'no-store');
@@ -269,7 +269,6 @@ test('F001-09 real PostgreSQL private notes, optimistic versioning and retry',{s
         ending=http('POST','/v1/sessions/'+same.id+'/end',host.token,{commandId:randomUUID(),expectedSequence:0});
         await waitForLock(dbPool,'%FOR UPDATE OF s FOR SHARE OF m,u,r%');
       }finally{await blocker.query('COMMIT');blocker.release();}
-      assert.ok(writing&&ending);
       result(await writing,'Committed before end',2);
       const stopped=await ending;assert.equal(stopped.status,200,stopped.text);
       conflict(await get(sameStudent.token,a.first,same.id),'SESSION_ENDED');
