@@ -4,11 +4,15 @@ import type { Pool } from 'pg';
 import { AuthService, type Principal } from './auth/service.js';
 import { AuthError, unauthorized } from './auth/errors.js';
 import { bearer } from './auth/credentials.js';
+import { RoomSessionService } from './sessions/service.js';
+import { registerSessionRoutes } from './sessions/routes.js';
 
 export interface ServerOptions {
   pool?: Pool;
   auth?: AuthService;
   logger?: boolean;
+  enableRoomSessions?: boolean;
+  joinKey?: Buffer;
   // Test override only. Production uses periodic revalidation, plus exact expiry.
   socketRecheckMs?: number;
 }
@@ -27,12 +31,16 @@ function sendAuthError(reply: FastifyReply, error: unknown) {
 
 export function buildServer(options: ServerOptions = {}) {
   // Do not log headers, query strings or body (credentials, join codes and notes).
+  if (options.enableRoomSessions && (!options.pool || !options.auth || !options.joinKey || options.joinKey.length<32)) {
+    throw new Error('Room/session API requires database, verified auth and join HMAC key');
+  }
   const app = Fastify({
     logger: options.logger ? {
       serializers: { req: request => ({method:request.method,id:request.id}) },
       redact: ['req.headers.authorization','req.headers.cookie','res.headers.set-cookie']
     } : false,
     trustProxy: false,
+    ajv: { customOptions: { removeAdditional:false, coerceTypes:false, useDefaults:false } },
     bodyLimit: 64 * 1024
   });
   const io = new SocketServer(app.server,{
@@ -85,8 +93,7 @@ export function buildServer(options: ServerOptions = {}) {
     try {if(!options.pool) throw new Error('database not configured');await options.pool.query('SELECT 1');return {status:'ready'};}
     catch{return reply.code(503).send({status:'not_ready'});}
   });
-  // The sole protected HTTP endpoint in this slice. No room, join, slide, asset,
-  // quiz or control endpoints are mounted. Always return an explicit allowlist.
+  // Always return an explicit auth identity allowlist.
   app.get('/v1/auth/me',async (request,reply)=>{
     try {
       const p=await authenticateRequest(auth,request);
@@ -95,5 +102,9 @@ export function buildServer(options: ServerOptions = {}) {
       return {kind:'guest',membershipId:p.membershipId,sessionId:p.sessionId,role:p.role,expiresAt:new Date(p.expiresAt).toISOString()};
     }catch(error){return sendAuthError(reply,error);}
   });
+  if(options.enableRoomSessions && options.pool && auth && options.joinKey){
+    const sessions=new RoomSessionService(options.pool,auth,options.joinKey);
+    void app.register(async scope=>{registerSessionRoutes(scope,sessions,request=>authenticateRequest(auth,request));});
+  }
   return {app,io};
 }

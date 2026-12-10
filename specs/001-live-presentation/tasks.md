@@ -1,12 +1,14 @@
 # Tasks — feature 001
 
-No implementation tasks marked done. PR #2 prototype QA passed (run 48497823683) and merged. Specification reviewed and clarified; implement each task on feature branches. Each task must link tests and PR evidence.
+Foundation and auth source-level acceptance recorded in merged PR #4 and #5. Deployment/device/integration gates remain in later tasks. PR #2 prototype QA passed (run 48497823683) and merged. Specification reviewed and clarified; implement each task on feature branches. Each task must link tests and PR evidence.
 
 ## Phase 0: contracts and foundation
-- [ ] F001-01 Confirm Node/TypeScript, Fastify + Socket.IO compatibility, PostgreSQL, Flutter/Next client versions; pin dependencies and document ADR.
-- [ ] F001-02 Initialize apps/api, apps/web, apps/mobile and contracts; CI lint/typecheck/test; local PostgreSQL dev container and env example without credentials.
-- [ ] F001-03 Implement migrations for rooms/memberships/revisions/slides/assets/sessions/releases/receipts/notes/outbox, constraints and synthetic deck fixtures.
-- [ ] F001-04 Implement identity adapter, host/guest membership credentials, join rate limits, session-scoped role policy and error handling; test unauthorized/cross-room requests.
+- [x] F001-01 Confirm Node/TypeScript, Fastify + Socket.IO compatibility, PostgreSQL, Flutter/Next client versions; pin dependencies and document ADR.
+- [x] F001-02 Initialize apps/api, apps/web, apps/mobile and contracts; CI lint/typecheck/test; local PostgreSQL dev container and env example without credentials.
+- [x] F001-03 Implement migrations for rooms/memberships/revisions/slides/assets/sessions/releases/receipts/notes/outbox, constraints and synthetic deck fixtures.
+- [x] F001-04 Implement identity adapter, host/guest membership credentials, join rate limits, session-scoped role policy and error handling; test unauthorized/cross-room requests.
+Evidence: PR #4 locked-install CI 48504766903; PR #5 combined CI 48505182561. Flutter wrappers and physical device builds: F001-15; real IdP/client setup and transactional authorization integration: F001-05/07/08/13/17.
+
 ## Phase 1: host commands and server
 - [ ] F001-05 Room creation, join, start/end session and authorized snapshots (US1/US5).
 - [ ] F001-06 Atomic next/previous/jump, release-set invariant, expected sequence, idempotent command receipts (US2).

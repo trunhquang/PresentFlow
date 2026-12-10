@@ -15,3 +15,6 @@ Initial foundation CI 48499483992: Web PASS; API typecheck and 4/4 tests PASS, n
 Foundation CI 48499790112 on 11f0f43 passed all three jobs (API/PostgreSQL, Next.js, Flutter). Lock artifacts available; foundation still draft pending lockfile, lint and immutability acceptance. Authentication branch is stacked on foundation. F001-04 CI and independent review pending; no room/live/resource routes opened.
 
 Foundation follow-up accepted: PR #4 merged be2bf2c; run 48504766903 passed locked npm/pub installs, lint, and approved revision/slide/asset metadata immutability. PR #5 synchronizes those changes; jose integrity is taken from actual PR #5 lock artifact 16381151940. Auth fixtures approve after insert and retain immutable synthetic revisions only in a disposable test database. Combined CI required.
+
+## F001-05
+PR #4 foundation merged be2bf2c (locked-install CI 48504766903); PR #5 auth merged 45db884 (combined CI 48505182561). F001-01–04 accepted for source scope; deployment and actual device/issuer gates remain. F001-05 implementation: transactional create/start/join/snapshot/end, strict schemas, capability checks and default-off route flag. Await matching CI and review; no completion claim until verified. F001-06 onward remain open.
