@@ -13,7 +13,7 @@ npm run build
 npm run migrate
 npm start
 ```
-The API defaults to 127.0.0.1:3001. GET /healthz, GET /readyz. Configure OIDC_ISSUER, OIDC_AUDIENCE, OIDC_JWKS_URL and JOIN_CODE_HMAC_SECRET as in .env.example before startup. Socket connections require verified identity and membership. GET /v1/auth/me is the only protected route at this stage. No public slide API yet. For a separate disposable test database export TEST_DATABASE_URL then npm test. Without TEST_DATABASE_URL the DB integration test is skipped.
+The API defaults to 127.0.0.1:3001. GET /healthz, GET /readyz. Configure OIDC_ISSUER, OIDC_AUDIENCE, OIDC_JWKS_URL and JOIN_CODE_HMAC_SECRET as in .env.example before startup. Socket connections require verified identity and membership. GET /v1/auth/me is always protected. Set ENABLE_ROOM_SESSION_API=true to enable the five F001-05 room/session routes in a configured trusted environment; see docs/security/F001-05-room-session.md. Slide/asset retrieval and slide commands are not implemented. Real IdP and approved deck authoring are prerequisites for interactive production use. No public slide API yet. For a separate disposable test database export TEST_DATABASE_URL then npm test. Without TEST_DATABASE_URL the DB integration test is skipped.
 
 In a separate terminal:
 ```sh
