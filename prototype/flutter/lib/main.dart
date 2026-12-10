@@ -155,10 +155,10 @@ class _ClassroomPrototypeState extends State<ClassroomPrototype> {
   Widget actions(List<Widget> children) => Wrap(spacing: 8, runSpacing: 8, children: children);
   Widget block(String title, List<Widget> children, {bool private = false}) => Container(
     width: double.infinity, decoration: BoxDecoration(color: Colors.white, border: Border.all(color: line), borderRadius: BorderRadius.circular(12)),
-    padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+    padding: const EdgeInsets.all(16), child: Material(type: MaterialType.transparency, child: Column(crossAxisAlignment: CrossAxisAlignment.start,
       children: [Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)), const SizedBox(height: 10),
         if (private) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Riêng giảng viên', style: TextStyle(color: muted, fontSize: 12))),
-        for (int i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 10), children[i]]]));
+        for (int i = 0; i < children.length; i++) ...[if (i > 0) const SizedBox(height: 10), children[i]]])));
   Widget field(String label, String value, ValueChanged<String> change, {int lines = 1, bool obscure = false, Key? key}) => TextFormField(
     key: key, initialValue: value, onChanged: change, maxLines: lines, obscureText: obscure,
     decoration: InputDecoration(labelText: label, alignLabelWithHint: lines > 1),
@@ -170,7 +170,7 @@ class _ClassroomPrototypeState extends State<ClassroomPrototype> {
   Widget description(String s) => Text(s, style: const TextStyle(color: muted, fontSize: 14, height: 1.45));
   Widget stageView(int index, {bool mini = false}) {
     final s = slides[index];
-    return AspectRatio(aspectRatio: 16 / 9, child: Container(
+    return AspectRatio(key: ValueKey('${mini ? "mini" : "stage"}-$index'), aspectRatio: 16 / 9, child: Container(
       decoration: BoxDecoration(color: stage, borderRadius: BorderRadius.circular(10)),
       padding: EdgeInsets.all(mini ? 10 : 18),
       child: LayoutBuilder(builder: (context, size) => Column(
