@@ -36,7 +36,7 @@ export function buildServer(options: ServerOptions = {}) {
     schema: { response: { 200: {
       type: 'object', additionalProperties: false,
       required: ['status','service'],
-      properties: { status: { const: 'ok' }, service: { const: 'presentflow-api' } }
+      properties: { status: { type: 'string', const: 'ok' }, service: { type: 'string', const: 'presentflow-api' } }
     } } }
   }, async () => ({ status: 'ok', service: 'presentflow-api' }));
   app.get('/readyz', async (_request, reply) => {
