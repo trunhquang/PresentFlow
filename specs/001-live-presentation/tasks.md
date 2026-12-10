@@ -1,0 +1,28 @@
+# Tasks — feature 001
+
+No tasks marked done. Dependency: PR #2 prototype QA fixes reviewed and rerun; clarify and approve this specification before implementation. Each task must link tests and PR evidence.
+
+## Phase 0: contracts and foundation
+- [ ] F001-01 Confirm Node/TypeScript, Fastify + Socket.IO compatibility, PostgreSQL, Flutter/Next client versions; pin dependencies and document ADR.
+- [ ] F001-02 Initialize apps/api, apps/web, apps/mobile and contracts; CI lint/typecheck/test; local PostgreSQL dev container and env example without credentials.
+- [ ] F001-03 Implement migrations for rooms/memberships/revisions/slides/assets/sessions/releases/receipts/notes/outbox, constraints and synthetic deck fixtures.
+- [ ] F001-04 Implement identity adapter, host/guest membership credentials, join rate limits, session-scoped role policy and error handling; test unauthorized/cross-room requests.
+## Phase 1: host commands and server
+- [ ] F001-05 Room creation, join, start/end session and authorized snapshots (US1/US5).
+- [ ] F001-06 Atomic next/previous/jump, release-set invariant, expected sequence, idempotent command receipts (US2).
+- [ ] F001-07 Authorized slide and asset retrieval, private host notes/preview DTO; no deck preload (US6).
+- [ ] F001-08 Socket authenticated subscription, minimal event after commit, outbox recovery, session-scoped reconnect; socket cross-room/auth negative tests.
+- [ ] F001-09 Notes API with membership isolation, version conflict and local retry semantics.
+## Phase 2: web
+- [ ] F001-10 Build responsive teacher room/session and presenter navigation using DESIGN.md; use API rather than prototype localStorage.
+- [ ] F001-11 Implement participant join/live/review with released-only navigation, pinned collapsible mini-stage, Go Live, offline and stale-event recovery.
+- [ ] F001-12 Integrate notes/materials with draft preservation, loading/error/empty states; keyboard/touch/responsive tests.
+## Phase 3: Flutter
+- [ ] F001-13 Flutter typed HTTP/Socket.IO adapters, auth/session handling, reconnect/release reducer tests.
+- [ ] F001-14 Native teacher and participant routes, local review cursor, pinned mini-stage, keyboard-safe collapse, notes and materials.
+- [ ] F001-15 Flutter widget/integration checks at phone/tablet sizes; device logs; no WebView.
+## Phase 4: acceptance
+- [ ] F001-16 DB transaction tests for jump/skip, backtracking, duplicate receipt, stale concurrent command, ended session.
+- [ ] F001-17 API/socket/asset negative tests for direct ID guessing, wrong role/room, unpublished slides/thumbnails, speaker notes and other learner notes.
+- [ ] F001-18 Two-room multi-client E2E, late join, disconnect/reconnect, event gap, personal review and note draft; web/Flutter screen evidence.
+- [ ] F001-19 Record actual T03/T06/T10-slide/T12 results, review unresolved risks, update PRD traceability and converge. Do not claim full quiz-answer or full demo acceptance yet.
