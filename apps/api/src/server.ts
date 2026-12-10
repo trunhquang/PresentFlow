@@ -6,6 +6,9 @@ import { AuthError, unauthorized } from './auth/errors.js';
 import { bearer } from './auth/credentials.js';
 import { RoomSessionService } from './sessions/service.js';
 import { registerSessionRoutes } from './sessions/routes.js';
+import { SlideAssetService } from './resources/service.js';
+import { registerResourceRoutes } from './resources/routes.js';
+import type { PrivateAssetStore } from './resources/store.js';
 
 export interface ServerOptions {
   pool?: Pool;
@@ -13,6 +16,8 @@ export interface ServerOptions {
   logger?: boolean;
   enableRoomSessions?: boolean;
   joinKey?: Buffer;
+  enableSlideAssets?: boolean;
+  assetStore?: PrivateAssetStore;
   // Test override only. Production uses periodic revalidation, plus exact expiry.
   socketRecheckMs?: number;
 }
@@ -33,6 +38,9 @@ export function buildServer(options: ServerOptions = {}) {
   // Do not log headers, query strings or body (credentials, join codes and notes).
   if (options.enableRoomSessions && (!options.pool || !options.auth || !options.joinKey || options.joinKey.length<32)) {
     throw new Error('Room/session API requires database, verified auth and join HMAC key');
+  }
+  if(options.enableSlideAssets && (!options.enableRoomSessions || !options.pool || !options.auth || !options.assetStore)){
+    throw new Error('Slide/asset API requires room/session API, verified auth and private asset storage');
   }
   const app = Fastify({
     logger: options.logger ? {
@@ -104,7 +112,13 @@ export function buildServer(options: ServerOptions = {}) {
   });
   if(options.enableRoomSessions && options.pool && auth && options.joinKey){
     const sessions=new RoomSessionService(options.pool,auth,options.joinKey);
-    void app.register(async scope=>{registerSessionRoutes(scope,sessions,request=>authenticateRequest(auth,request));});
+    void app.register(async scope=>{
+      const authenticate=(request:FastifyRequest)=>authenticateRequest(auth,request);
+      registerSessionRoutes(scope,sessions,authenticate);
+      if(options.enableSlideAssets && options.pool && options.assetStore){
+        registerResourceRoutes(scope,new SlideAssetService(options.pool,auth,options.assetStore),authenticate);
+      }
+    });
   }
   return {app,io};
 }

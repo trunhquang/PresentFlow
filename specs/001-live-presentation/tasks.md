@@ -12,7 +12,8 @@ Evidence: PR #4 locked-install CI 48504766903; PR #5 combined CI 48505182561. Fl
 ## Phase 1: host commands and server
 - [x] F001-05 Room creation, join, start/end session and authorized snapshots (US1/US5).
   Evidence: PR #6 merged a73dd07, CI 48506204321 (40 API tests, Web/Mobile green).
-- [ ] F001-06 Atomic next/previous/jump, release-set invariant, expected sequence, idempotent command receipts (US2).
+- [x] F001-06 Atomic next/previous/jump, release-set invariant, expected sequence, idempotent command receipts (US2).
+  Evidence: PR #7 merged 1209ca2, CI 48508713791 (49 API tests, Web/Mobile green).
 - [ ] F001-07 Authorized slide and asset retrieval, private host notes/preview DTO; no deck preload (US6).
 - [ ] F001-08 Socket authenticated subscription, minimal event after commit, outbox recovery, session-scoped reconnect; socket cross-room/auth negative tests.
 - [ ] F001-09 Notes API with membership isolation, version conflict and local retry semantics.

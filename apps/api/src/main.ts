@@ -3,6 +3,7 @@ import { buildServer } from './server.js';
 import { createOidcVerifier, oidcConfig } from './auth/oidc.js';
 import { joinSecret, pruneJoinAttempts } from './auth/credentials.js';
 import { AuthService } from './auth/service.js';
+import { FileAssetStore } from './resources/store.js';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL is required; no implicit demo database.');
@@ -11,9 +12,11 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invali
 const verifier=createOidcVerifier(oidcConfig(process.env));
 const joinKey=joinSecret(process.env.JOIN_CODE_HMAC_SECRET);
 const enableRoomSessions=process.env.ENABLE_ROOM_SESSION_API==='true';
+const enableSlideAssets=process.env.ENABLE_SLIDE_ASSET_API==='true';
+const assetStore=enableSlideAssets?await FileAssetStore.open(process.env.PRIVATE_ASSET_ROOT??''):undefined;
 const pool = new Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 3000, query_timeout: 3000 });
 const auth=new AuthService(pool,verifier);
-const { app } = buildServer({ pool, auth, joinKey, enableRoomSessions, logger: true });
+const { app } = buildServer({ pool, auth, joinKey, enableRoomSessions, enableSlideAssets, assetStore, logger: true });
 if(enableRoomSessions){
   const prune=()=>{void pruneJoinAttempts(pool).catch(()=>app.log.warn('Join rate-limit maintenance failed'));};
   prune();
