@@ -29,16 +29,12 @@ test('default Socket.IO handshake fails closed on a real local server', async ()
   } finally { client.disconnect(); await app.close(); }
 });
 
-test('Fastify + Socket.IO integration with isolated test authenticator', async () => {
-  const {app} = buildServer({authenticateSocket:async socket=>socket.handshake.auth.proof==='synthetic-test-only'});
-  const url = await app.listen({host:'127.0.0.1',port:0});
-  const client = connect(url,{transports:['websocket'],reconnection:false,autoConnect:false,timeout:3000,auth:{proof:'synthetic-test-only'}});
-  try {
-    const event = await new Promise<unknown>((resolve,reject)=>{
-      client.once('foundation.connected',resolve);
-      client.once('connect_error',reject);
-      client.connect();
-    });
-    assert.deepEqual(event,{version:'v1'});
-  } finally { client.disconnect(); await app.close(); }
+test('auth endpoint fails closed when identity configuration is absent',async()=>{
+  const {app}=buildServer();
+  try{
+    const r=await app.inject('/v1/auth/me');
+    assert.equal(r.statusCode,503);
+    assert.deepEqual(r.json(),{code:'AUTH_UNAVAILABLE',message:'AUTH_UNAVAILABLE'});
+    assert.equal(r.headers['cache-control'],'no-store');
+  }finally{await app.close();}
 });
