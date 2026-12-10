@@ -1,6 +1,6 @@
 # Tasks — feature 001
 
-No tasks marked done. Dependency: PR #2 prototype QA fixes reviewed and rerun; clarify and approve this specification before implementation. Each task must link tests and PR evidence.
+No implementation tasks marked done. PR #2 prototype QA passed (run 48497823683) and merged. Specification reviewed and clarified; implement each task on feature branches. Each task must link tests and PR evidence.
 
 ## Phase 0: contracts and foundation
 - [ ] F001-01 Confirm Node/TypeScript, Fastify + Socket.IO compatibility, PostgreSQL, Flutter/Next client versions; pin dependencies and document ADR.
