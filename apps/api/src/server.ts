@@ -9,6 +9,8 @@ import { registerSessionRoutes } from './sessions/routes.js';
 import { SlideAssetService } from './resources/service.js';
 import { registerResourceRoutes } from './resources/routes.js';
 import type { PrivateAssetStore } from './resources/store.js';
+import type { SessionAccess } from './auth/service.js';
+import { RealtimeDispatcher } from './realtime/dispatcher.js';
 
 export interface ServerOptions {
   pool?: Pool;
@@ -18,6 +20,9 @@ export interface ServerOptions {
   joinKey?: Buffer;
   enableSlideAssets?: boolean;
   assetStore?: PrivateAssetStore;
+  enableRealtime?: boolean;
+  // Test control only: 0 disables timer, permitting manual deterministic drain.
+  realtimePollMs?: number;
   // Test override only. Production uses periodic revalidation, plus exact expiry.
   socketRecheckMs?: number;
 }
@@ -42,6 +47,9 @@ export function buildServer(options: ServerOptions = {}) {
   if(options.enableSlideAssets && (!options.enableRoomSessions || !options.pool || !options.auth || !options.assetStore)){
     throw new Error('Slide/asset API requires room/session API, verified auth and private asset storage');
   }
+  if(options.enableRealtime&&(!options.enableRoomSessions||!options.pool||!options.auth)){
+    throw new Error('Realtime requires room/session API, database and verified auth');
+  }
   const app = Fastify({
     logger: options.logger ? {
       serializers: { req: request => ({method:request.method,id:request.id}) },
@@ -55,14 +63,16 @@ export function buildServer(options: ServerOptions = {}) {
     serveClient:false,transports:['websocket'],maxHttpBufferSize:64*1024,
   });
   const auth=options.auth;
-  const pending = new WeakMap<Socket,{token:string;sessionId:string;expiresAt:number}>();
+  const realtime=options.enableRealtime&&options.pool&&auth?new RealtimeDispatcher(options.pool,auth,options.realtimePollMs??200,()=>app.log.warn('Realtime outbox dispatch unavailable')):undefined;
+  if(realtime)app.addHook('onReady',async()=>{await realtime.start();});
+  const pending = new WeakMap<Socket,{token:string;sessionId:string;expiresAt:number;principal:Principal;scope:SessionAccess}>();
   io.use(async (socket,next)=>{
     try {
       const {token,sessionId}=socket.handshake.auth;
-      if (!auth || typeof token!=='string' || typeof sessionId!=='string') throw unauthorized();
+      if (!auth || typeof token!=='string' || typeof sessionId!=='string'||(realtime&&!realtime.accepting)) throw unauthorized();
       const principal=await auth.authenticate(token);
-      const scope=await auth.requireSession(principal,sessionId,'socket');
-      pending.set(socket,{token,sessionId:scope.sessionId,expiresAt:principal.expiresAt});
+      const scope=await auth.requireSession(principal,sessionId.toLowerCase(),'socket');
+      pending.set(socket,{token,sessionId:scope.sessionId,expiresAt:principal.expiresAt,principal,scope});
       socket.data.scope={sessionId:scope.sessionId,membershipId:scope.membershipId,role:scope.role};
       // Role and room fields in handshake payload are untrusted, never used.
       delete socket.handshake.auth.token;
@@ -73,6 +83,10 @@ export function buildServer(options: ServerOptions = {}) {
     const session=pending.get(socket);
     pending.delete(socket);
     if (!auth || !session || session.expiresAt<=Date.now()) {socket.disconnect(true);return;}
+    if(realtime&&!realtime.subscribe(socket,session.principal,session.scope)){socket.disconnect(true);return;}
+    // No client application events are accepted. Only server-owned subscriptions
+    // and HTTP commands are part of this protocol.
+    socket.onAny(()=>socket.disconnect(true));
     const expiry=setTimeout(()=>socket.disconnect(true),Math.min(2147483647,session.expiresAt-Date.now()));
     expiry.unref();
     let checking=false;
@@ -88,17 +102,16 @@ export function buildServer(options: ServerOptions = {}) {
     },options.socketRecheckMs??15000);
     check.unref();
     socket.once('disconnect',()=>{clearInterval(check);clearTimeout(expiry);});
-    // F001-08 adds authorized subscriptions and per-event checks. Nothing sensitive
-    // is published in F001-04, even after the handshake succeeds.
     socket.emit('foundation.connected',{version:'v1'});
+    if(realtime)socket.emit('session.ready',{sessionId:session.sessionId});
   });
-  app.addHook('preClose', async ()=>{io.disconnectSockets(true);io.engine.close();});
+  app.addHook('preClose', async ()=>{if(realtime)await realtime.stop();io.disconnectSockets(true);io.engine.close();});
   app.get('/healthz',{
     schema:{response:{200:{type:'object',additionalProperties:false,required:['status','service'],
       properties:{status:{type:'string',const:'ok'},service:{type:'string',const:'presentflow-api'}}}}}
   },async ()=>({status:'ok',service:'presentflow-api'}));
   app.get('/readyz',async (_request,reply)=>{
-    try {if(!options.pool) throw new Error('database not configured');await options.pool.query('SELECT 1');return {status:'ready'};}
+    try {if(!options.pool||(realtime&&!realtime.healthy)) throw new Error('service not ready');await options.pool.query('SELECT 1');return {status:'ready'};}
     catch{return reply.code(503).send({status:'not_ready'});}
   });
   // Always return an explicit auth identity allowlist.
@@ -120,5 +133,5 @@ export function buildServer(options: ServerOptions = {}) {
       }
     });
   }
-  return {app,io};
+  return {app,io,realtime};
 }
