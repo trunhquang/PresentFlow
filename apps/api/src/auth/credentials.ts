@@ -36,7 +36,7 @@ export function joinCodeDigest(secret: Buffer, code: string): Buffer {
 
 // Called before any join-code lookup, including malformed codes. Pool autocommit
 // makes a failed join consume its allowance, not roll it back. request.ip must be
-// the trusted network source; never read X-Forwarded-For directly. No join route yet.
+// the trusted network source; never read X-Forwarded-For directly. F001-05 invokes this from the join onRequest hook.
 export async function consumeJoinAttempt(pool: Pool, secret: Buffer, sourceIp: string): Promise<void> {
   if (!isIP(sourceIp)) throw new AuthError(429,'JOIN_RATE_LIMITED');
   const key = createHmac('sha256',secret).update('source:v1:').update(sourceIp.toLowerCase()).digest();
@@ -68,12 +68,17 @@ export async function issueParticipantCredential(client: PoolClient, membershipI
   const token = 'pfg1_' + randomBytes(32).toString('base64url');
   const { rows } = await client.query<{ expires_at: Date }>(`
     INSERT INTO guest_credentials(id,membership_id,session_id,member_role,token_hash,expires_at)
-    SELECT $1,m.id,m.session_id,'participant',$2,now()+interval '4 hours'
+    SELECT $1,m.id,m.session_id,'participant',$2,clock_timestamp()+interval '4 hours'
     FROM memberships m JOIN sessions s ON s.id=m.session_id
     WHERE m.id=$3 AND m.role='participant' AND m.revoked_at IS NULL
-      AND s.state='live' AND s.join_expires_at>now()
+      AND s.state='live' AND s.join_expires_at>clock_timestamp()
     RETURNING expires_at
   `,[randomUUID(),tokenDigest(token),membershipId]);
   if (!rows[0]) throw notFound();
   return {token,expiresAt:rows[0].expires_at.toISOString()};
+}
+
+// Run only against the application database, with a bounded retention policy.
+export async function pruneJoinAttempts(pool: Pool): Promise<void> {
+  await pool.query("DELETE FROM join_attempt_windows WHERE window_start<clock_timestamp()-interval '24 hours'");
 }

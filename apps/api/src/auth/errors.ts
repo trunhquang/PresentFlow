@@ -1,5 +1,5 @@
 export class AuthError extends Error {
-  constructor(public readonly status: 401 | 403 | 404 | 409 | 429 | 503, public readonly code: string) {
+  constructor(public readonly status: 401 | 403 | 404 | 409 | 422 | 429 | 503, public readonly code: string) {
     super(code);
     this.name = 'AuthError';
   }

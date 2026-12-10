@@ -43,12 +43,13 @@ export class AuthService {
     return {kind:'user',userId:row.id,teacherEntitled:row.teacher_entitled,expiresAt:identity.expiresAt};
   }
 
-  async requireTeacher(principal: Principal, db: Queryable = this.pool): Promise<string> {
+  async requireTeacher(principal: Principal, db: Queryable = this.pool, lock = false): Promise<string> {
     if (principal.expiresAt <= Date.now()) throw unauthorized();
     if (principal.kind !== 'user') throw forbidden();
     // Re-read entitlement; avoid trusting stale claims/principal.
-    const {rows}=await db.query('SELECT id FROM users WHERE id=$1 AND teacher_entitled=true',[principal.userId]);
+    const {rows}=await db.query('SELECT id FROM users WHERE id=$1 AND teacher_entitled=true'+(lock?' FOR SHARE':''),[principal.userId]);
     if (!rows[0]) throw forbidden();
+    if (principal.expiresAt <= Date.now()) throw unauthorized();
     return principal.userId;
   }
 
@@ -56,7 +57,7 @@ export class AuthService {
   // Revalidate inside the same transaction as future protected writes/reads and
   // lock relevant session/membership rows where required (F001-05/06/07/09).
   async requireSession(principal: Principal, sessionId: string, capability: Capability,
-      db: Queryable = this.pool): Promise<SessionAccess> {
+      db: Queryable = this.pool, lock: 'none'|'read'|'write' = 'none'): Promise<SessionAccess> {
     if (principal.expiresAt <= Date.now()) throw unauthorized();
     if (!uuidPattern.test(sessionId)) throw notFound();
     let rows: AccessRow[];
@@ -70,6 +71,7 @@ export class AuthService {
         WHERE c.id=$1 AND m.id=$2 AND s.id=$3 AND c.revoked_at IS NULL
           AND c.expires_at>clock_timestamp() AND m.revoked_at IS NULL
           AND m.role IN ('participant','projector')
+        ${lock==='write'?'FOR UPDATE OF s FOR SHARE OF m,c':lock==='read'?'FOR SHARE OF s,m,c':''}
       `,[principal.credentialId,principal.membershipId,sessionId]));
     } else {
       ({rows}=await db.query<AccessRow>(`
@@ -78,10 +80,12 @@ export class AuthService {
         JOIN rooms r ON r.id=s.room_id JOIN users u ON u.id=m.user_id
         WHERE s.id=$1 AND u.id=$2 AND m.revoked_at IS NULL AND m.role='host'
           AND u.teacher_entitled=true AND r.owner_user_id=u.id
+        ${lock==='write'?'FOR UPDATE OF s FOR SHARE OF m,u,r':lock==='read'?'FOR SHARE OF s,m,u,r':''}
       `,[sessionId,principal.userId]));
     }
     const row=rows[0];
     if (!row) throw notFound();
+    if (principal.expiresAt <= Date.now()) throw unauthorized();
     if ((capability==='host_command' || capability==='receipt') && row.role!=='host') throw forbidden();
     if (capability==='note' && row.role!=='participant') throw forbidden();
     if (row.state==='ended' && capability!=='snapshot' && capability!=='receipt') throw ended();
