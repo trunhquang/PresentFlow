@@ -1,0 +1,55 @@
+# UI/UX screen inventory and traceability
+Status: design review. All 18 routes are represented by SVG wireframes, web HTML and Flutter widget source. Presence of a route is not a production implementation or QC pass. Source: PRD R01–R25 + original independent workspace and Flutter request.
+
+| ID | Route | Web / Flutter | Requirements | Essential behavior and states |
+|---|---|---|---|---|
+| S01 | login | Teacher / Student entry | R09,R22 | Demo login; join without privileged controls |
+| S02 | dashboard | Workspace home | R09 | Deck list, active rooms, create and resume |
+| S03 | rooms | Multi-room | R09 | Create/select, empty name, isolated room state |
+| S04 | create | Source selection | R01–R05,R08 | Paste, topic/audience/count, PPTX; import warning; AI draft sample |
+| S05 | editor | Slide authoring | R01–R05,R08 | Outline, templates, edit title/body/notes, rewrite/notes suggestions, unsaved state |
+| S06 | aiquiz | Draft review | R06,R07,R23 | Selected slide, question/options/correct/explanation, approve, provider-failure state |
+| S07 | lobby | Join/share | R12,R13 | Session code/link, projector launch/preview, join late |
+| S08 | presenter | Presenter console | R10,R11,R18,R19 | Prev/next/jump, next slide and notes private, quiz controls, feedback |
+| S09 | projector | Web read-only stage / mobile preview | R12,R22 | Current slide + session code; published results only |
+| S10 | join | Participant entry | R13 | Invalid/valid room code, participant identity, current slide on join |
+| S11 | live | Follow mode | R14,R16,R25 | Follow current slide, released list, reactions, hand, review entry |
+| S12 | review | Personal workspace | R14,R15,R25 | Independent cursor, live mini-stage, Go Live, locked slides, draft note |
+| S13 | materials | Released resources | R15,R25 | Released list, private note; future assets not shown |
+| S14 | quiz | Participant activity | R06,R16,R18–R20,R25 | Ready/open/submitted/closed/published; choice; no duplicate; live mini |
+| S15 | questions | Interaction | R16,R17 | Private question, hand toggle, ping, reactions, published question list |
+| S16 | feedback | Teacher feedback | R17–R21 | Private counts, moderation, open/close/publish, retest |
+| S17 | reports | Session summary | R19,R21 | Aggregate current run only in prototype; history in production |
+| S18 | settings | Connection/identity demo | R09,R22,R24 | Offline/reconnect demo, actor selection, reset confirmation |
+
+R24 is the combined demo flow across S04–S16 and not a single route; real laptop/projector/two phones required at implementation acceptance. R25 is a backend authorization invariant; wireframes and client-only release logic are not evidence of enforcement. Full-file secrecy cannot be tested with synthetic deck embedded in prototypes. R23 requires actual provider during product implementation; no provider keys in prototype.
+
+## Responsive patterns
+- Web >= 1150: sidebar, main stage and right inspector; smaller desktop collapses inspector below; <800: one-column stack and screen selector.
+- Flutter: Material 3 scaffold, scrollable native cards, drawers for review catalog, bottom navigation for quick student actions. Stage 16:9, constrained width on tablet. Teacher controls appear as stacked sections on phone. Actual UX validation required for long translations and text scaling.
+- Live mini-stage must remain visible or easy to return to without hiding primary task controls; web sticks on desktop, stacks on mobile, Flutter stacks above content. Persistent/collapsible overlay is a production design follow-up.
+- Real role-based menus in production; prototype route catalog intentionally exposes all roles for review.
+
+## State matrix
+| Flow | Required states | Current mock |
+|---|---|---|
+| Session | scheduled/lobby/live/ended, reconnect/error | lobby/live, offline simulation; session end persistence pending |
+| Release | unreleased/released/current/review | UI state; real security pending |
+| AI | idle/loading/draft/edited/approved/failure | sample draft/edit/approve/failure; loading/cancel real provider pending |
+| Import | choose/upload/parse/warn/error | chooser (web), sample import (both); actual parser pending |
+| Quiz | ready/open/submitted/closed/published/retest | local demo |
+| Question | draft/private/published/hidden | local demo |
+| Notes | unsaved/saved/recovered | tab/in-memory only |
+| Join | invalid/valid/late join | demo code; QR/deeplink production pending |
+| Report | empty/active/complete | synthetic current-run aggregate only |
+
+## Review checklist (not yet signed off)
+- [ ] Teacher and learner walkthrough on web and Flutter
+- [ ] 18 routes screenshots and overflow review, 375/390/768/1024/1440
+- [ ] Keyboard/screen reader and text scaling; contrast and touch size
+- [ ] Mini-stage, skip/revisit and return to live on real devices
+- [ ] Quiz closure, moderation and error states
+- [ ] Design review approves scope and changes DESIGN.md where needed
+- [ ] Spec Kit clarify → plan → tasks → implement for each feature after design approval
+
+No claim of production readiness. Actual mobile package/APK/IPA and real multi-device demonstration are downstream.
