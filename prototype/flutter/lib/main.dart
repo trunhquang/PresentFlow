@@ -96,7 +96,7 @@ class _ClassroomPrototypeState extends State<ClassroomPrototype> {
   String topic = 'Kiểm soát đồng thời trong đặt vé', audience = 'Sinh viên năm 3';
   int slideCount = 6, edit = 3, local = 3, selected = -1, source = 3, correct = 1;
   bool following = true, offline = false, approved = false;
-  bool aiFailed = false;
+  bool aiFailed = false, miniCollapsed = false;
   String quizQuestion = 'Chỉ nhìn thấy ghế trống có nghĩa là đã giữ ghế?';
   List<String> options = ['Có', 'Không', 'Chưa đủ dữ liệu'];
   String explanation = 'Hệ thống phải xác nhận giữ ghế thành công.';
@@ -115,7 +115,7 @@ class _ClassroomPrototypeState extends State<ClassroomPrototype> {
     rooms = [RoomData('A1B2C3', 'Kiến trúc phần mềm', 3, {0,1,2,3}), RoomData('LAB002', 'Workshop sản phẩm', 0, {0})];
     room = rooms.first; page = 'dashboard'; actor = 'A'; note = ''; createMode = 'paste'; newRoom = '';
     edit = 3; local = 3; selected = -1; source = 3; correct = 1; offline = false; approved = false;
-    following = true; aiFailed = false; questionInput = ''; joinCode = room.id;
+    following = true; aiFailed = false; miniCollapsed = false; questionInput = ''; joinCode = room.id;
     quizQuestion = 'Chỉ nhìn thấy ghế trống có nghĩa là đã giữ ghế?';
     options = ['Có', 'Không', 'Chưa đủ dữ liệu'];
     explanation = 'Hệ thống phải xác nhận giữ ghế thành công.';
@@ -185,10 +185,18 @@ class _ClassroomPrototypeState extends State<ClassroomPrototype> {
       )),
     ));
   }
-  Widget miniLive() => block('Bài giảng đang live', [
-    Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 245), child: stageView(room.current, mini: true))),
-    actions([status('LIVE · ${room.current+1}'), action('Về bài giảng', () => go('live'), main: true, icon: Icons.live_tv)])
-  ]);
+  Widget miniLive() => Container(
+    width: double.infinity,
+    decoration: BoxDecoration(color: Colors.white, border: Border.all(color: line), borderRadius: BorderRadius.circular(12)),
+    padding: const EdgeInsets.all(10),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [const Expanded(child: Text('Bài giảng đang live', style: TextStyle(fontWeight: FontWeight.w700))),
+        IconButton(tooltip: miniCollapsed ? 'Mở Live thu nhỏ' : 'Thu gọn Live', onPressed: () => setState(() => miniCollapsed = !miniCollapsed),
+          icon: Icon(miniCollapsed ? Icons.expand_more : Icons.expand_less))]),
+      if (!miniCollapsed) Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 170), child: stageView(room.current, mini: true))),
+      actions([status('LIVE · ${room.current+1}'), action('Về bài giảng', () => go('live'), main: true, icon: Icons.live_tv)])
+    ]),
+  );
   Widget slideList(String role) => Column(children: List.generate(slides.length, (i) {
     final locked = role == 'viewer' && !room.released.contains(i);
     final current = role == 'host' ? room.current : role == 'editor' ? edit : local;
@@ -303,18 +311,18 @@ class _ClassroomPrototypeState extends State<ClassroomPrototype> {
         block('Phản hồi nhanh',[reactions()]),block('Slide đã công bố',[slideList('viewer')])];
       case 'review':
         final prior=room.released.where((i)=>i<local).toList()..sort();final next=room.released.where((i)=>i>local).toList()..sort();
-        return [miniLive(),status('Review · Slide ${local+1}',color:primary),stageView(local),
+        return [status('Review · Slide ${local+1}',color:primary),stageView(local),
           actions([action('‹ Slide trước',prior.isEmpty?null:()=>review(prior.last)),action('Slide tiếp ›',next.isEmpty?null:()=>review(next.first),main:true)]),
           block('Slide đã công bố',[slideList('viewer')]),block('Ghi chú cá nhân',[field('Ghi chú',note,(v)=>note=v,lines:4),action('Lưu ghi chú demo',()=>toast('Ghi chú được giữ trong bộ nhớ demo')),action('Bài tập',()=>go('quiz'),main:true)])];
-      case 'materials': return [miniLive(),block('Tài liệu đã mở khóa',[slideList('viewer'),description('PDF và tải tài nguyên có kiểm tra quyền chưa triển khai.')]),block('Ghi chú cá nhân',[field('Ghi chú',note,(v)=>note=v,lines:5),action('Lưu ghi chú demo',()=>toast('Đã giữ trong bộ nhớ'))])];
-      case 'quiz': return [miniLive(),block('Kiểm tra hiểu bài',[
+      case 'materials': return [block('Tài liệu đã mở khóa',[slideList('viewer'),description('PDF và tải tài nguyên có kiểm tra quyền chưa triển khai.')]),block('Ghi chú cá nhân',[field('Ghi chú',note,(v)=>note=v,lines:5),action('Lưu ghi chú demo',()=>toast('Đã giữ trong bộ nhớ'))])];
+      case 'quiz': return [block('Kiểm tra hiểu bài',[
         status(quizState,color:room.quiz=='open'?good:warning),
         if(room.published)bars(reveal:true)else if(room.quiz=='ready')description('Giảng viên chưa mở quiz.')else if(room.quiz=='closed')description('Đã đóng quiz. Chờ công bố.')else if(room.answers.containsKey(actor))description('Đã nộp trong mô phỏng. Chờ kết quả.')else ...[
           Text(quizQuestion,style:const TextStyle(fontWeight:FontWeight.w700)),
           for(int i=0;i<options.length;i++) OutlinedButton(onPressed:offline?null:()=>setState(()=>selected=i),style:OutlinedButton.styleFrom(backgroundColor:selected==i?const Color(0xFFE9EFFF):Colors.white,side:BorderSide(color:selected==i?primary:line)),child:Align(alignment:Alignment.centerLeft,child:Text('${String.fromCharCode(65+i)}. ${options[i]}'))),
           action('Nộp bài',selected<0||offline?null:(){if(room.quiz=='open'&&!room.answers.containsKey(actor)){setState(()=>room.answers[actor]=selected);toast('Đã nộp trong mô phỏng');}},main:true)
         ]])];
-      case 'questions':return [miniLive(),block('Gửi riêng giảng viên',[field('Câu hỏi',questionInput,(v)=>questionInput=v,lines:4),
+      case 'questions':return [block('Gửi riêng giảng viên',[field('Câu hỏi',questionInput,(v)=>questionInput=v,lines:4),
         action('Gửi câu hỏi',offline?null:(){if(questionInput.trim().isEmpty){toast('Nhập câu hỏi');return;}setState((){room.questions.add(QuestionData(questionInput.trim(),actor));questionInput='';});toast('Đã gửi riêng');},main:true),reactions()]),
         block('Câu hỏi công khai',[if(room.questions.every((q)=>!q.published))description('Chưa có câu hỏi công khai.'),for(final q in room.questions.where((q)=>q.published))Text(q.text)])];
       case 'feedback':return [block('Phản hồi lớp',[actions([status('Hiểu ${room.understand}'),status('Chưa rõ ${room.unclear}',color:warning),status('Giơ tay ${room.hands.length}',color:primary)]),description('Dùng phản hồi để giải thích lại hoặc kiểm tra lại.')]),quizControls(),
@@ -349,6 +357,7 @@ class _ClassroomPrototypeState extends State<ClassroomPrototype> {
         Container(width:double.infinity,padding:const EdgeInsets.symmetric(horizontal:12,vertical:7),color:const Color(0xFFFFF3DE),
           child:const Text('PROTOTYPE · Dữ liệu mẫu · Không AI/backend thật',style:TextStyle(color:warning,fontSize:12))),
         Padding(padding:const EdgeInsets.fromLTRB(12,10,12,0),child:actions([status(room.name,color:primary),status('SV $actor',color:muted),status(offline?'Offline':'Kết nối demo',color:offline?warning:good)])),
+        if (['review','materials','quiz','questions'].contains(page)) Padding(padding: const EdgeInsets.fromLTRB(12,8,12,0), child: miniLive()),
         Expanded(child:SingleChildScrollView(key:ValueKey(page),padding:const EdgeInsets.all(12),child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:720),child:Column(
           crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(final child in content())... [child,const SizedBox(height:12)]])))))])),
       bottomNavigationBar:NavigationBar(selectedIndex:idx<0?0:idx,onDestinationSelected:(i)=>go(bottom[i]),labelBehavior:NavigationDestinationLabelBehavior.alwaysShow,destinations:const[
