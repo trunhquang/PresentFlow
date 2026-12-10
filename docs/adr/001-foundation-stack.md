@@ -16,3 +16,7 @@ Direct dependencies are exact candidates, not a complete reproducible dependency
 
 ## Remaining gates
 Check Fastify+Socket.IO integration and DB tests; Web build and mobile analyze/widget test; runtime API auth, actual client protocol, lock files and lint. Provider choice is deployment config. Review version support and security advisories before deployment.
+
+## First foundation CI findings and remediation
+
+Run 48499483992: web build/typecheck/audit passed; API typecheck and all four tests passed (including live PostgreSQL migration/negative constraints and Socket.IO transport); npm audit flagged high-severity transitive `ws` through the Socket.IO client. Pin `ws` 8.23.1 through an npm override (advisory https://github.com/advisories/GHSA-37g9-w4hg-h9qr; patched 8.x from 8.23.0). Re-run audit and socket integration tests; remove override when upstream resolves patched versions. Flutter 3.50.2 deprecates framework Material imports. Migrate to the official standalone `material_ui` 1.13.0 package and keep strict analyzer enabled (https://docs.flutter.dev/release/breaking-changes/material-ui-and-cupertino-ui). Re-run analyzer and widget test. Neither remediation is considered verified until a matching CI run completes.
