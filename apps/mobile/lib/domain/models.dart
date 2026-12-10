@@ -232,7 +232,19 @@ class CommandReceipt {
   }
 }
 const maxNoteLength=50000,maxNoteVersion=2147483647;
-bool validNote(String value)=>value.runes.length<=maxNoteLength&&!value.runes.any((r)=>r==0||r>=0xd800&&r<=0xdfff);
+bool validNote(String value){
+  var count=0;
+  for(var i=0;i<value.length;i++){
+    final c=value.codeUnitAt(i);
+    if(c==0)return false;
+    if(c>=0xd800&&c<=0xdbff){
+      if(++i>=value.length)return false;
+      final low=value.codeUnitAt(i);if(low<0xdc00||low>0xdfff)return false;
+    }else if(c>=0xdc00&&c<=0xdfff){return false;}
+    if(++count>maxNoteLength)return false;
+  }
+  return true;
+}
 class Note {
   final String body;
   final int version;
