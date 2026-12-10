@@ -69,7 +69,7 @@ test('F001-04 real PostgreSQL authorization, signed JWTs, HTTP and Socket.IO', {
       return {...r,session,host,member,projector,other,guest,second,projection};
     }
     const [a,b,c]=await transaction(pool,async db=>{
-      for(let i=0;i<users.length;i++)await db.query('INSERT INTO users(id,oidc_issuer,oidc_subject,teacher_entitled) VALUES($1,$2,$1::text,$3)',[users[i],config.issuer,i!==1]);
+      for(let i=0;i<users.length;i++)await db.query('INSERT INTO users(id,oidc_issuer,oidc_subject,teacher_entitled) VALUES($1,$2,$3,$4)',[users[i],config.issuer,users[i],i!==1]);
       const ra=await makeRoom(db,users[0]),rb=await makeRoom(db,users[2]);
       return [await makeSession(db,ra),await makeSession(db,rb),await makeSession(db,ra)] as const;
     });
