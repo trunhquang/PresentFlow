@@ -1,0 +1,47 @@
+name: Prototype smoke checks
+on:
+  pull_request:
+    paths:
+      - 'prototype/**'
+      - '.github/workflows/prototype-checks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: prototype/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8080 > server.log 2>&1 &
+          node smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-prototype-screenshots
+          path: prototype/web/evidence/
+  flutter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Flutter from official stable branch
+        run: |
+          git clone --depth 1 --branch stable https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Analyze and widget test
+        working-directory: prototype/flutter
+        run: |
+          flutter --version
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test

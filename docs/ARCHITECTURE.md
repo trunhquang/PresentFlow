@@ -1,5 +1,5 @@
 # Architecture — proposed
-Modular monolith first: Next.js/React/TypeScript, NestJS or Fastify API (decide after spike), PostgreSQL, Socket.IO, private S3-compatible storage, isolated import/AI worker. Redis only when scaling beyond one instance. Start with responsive PWA; later native app. No dependency installed or runtime tested yet.
+Modular monolith first: Next.js/React/TypeScript, NestJS or Fastify API (decide after spike), PostgreSQL, Socket.IO, private S3-compatible storage, isolated import/AI worker. Redis only when scaling beyond one instance. Target web (Next.js/React) and native Flutter mobile (Android/iOS) as separate clients sharing the same typed API, authentication, authorization rules and realtime protocol. Projector is a dedicated read-only web surface. Prototype-only Flutter and HTML clients are not production protocol implementations. No production dependency installed or runtime tested yet.
 ## Boundaries
 Identity/room membership; deck editor/versioning; import/render; AI drafts/review; session/release policy; quiz and feedback; moderation/reporting. Authoritative DB transactions, server-side authorization for HTTP and sockets; clients cannot mutate authority. Session pins approved deck revision, edits don't silently change released content.
 ## Model
