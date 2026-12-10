@@ -67,7 +67,13 @@ test('F001-07 real PostgreSQL, signed identity and private bytes are scoped to r
     await migrate(pool);
     const disk=await FileAssetStore.open(root);
     let reads=0;
-    const store:PrivateAssetStore={readVerified:async key=>{reads++;return disk.readVerified(key);}};
+    let pauseRead:undefined|{key:string;entered:()=>void;proceed:Promise<void>};
+    const store:PrivateAssetStore={readVerified:async key=>{
+      reads++;
+      const pause=pauseRead;
+      if(pause&&pause.key===key){pause.entered();await pause.proceed;}
+      return disk.readVerified(key);
+    }};
     const keys=await generateKeyPair('RS256');
     const auth=new AuthService(pool,createOidcVerifier(oidc,createLocalJWKSet({keys:[{...await exportJWK(keys.publicKey),kid:'resource-ci',alg:'RS256',use:'sig'}]})));
     const joinKey=randomBytes(32);
@@ -251,6 +257,46 @@ test('F001-07 real PostgreSQL, signed identity and private bytes are scoped to r
       assert.equal(reads,before);
       assert.deepEqual(await snapshot(host.token),{sessionId:sa.id,state:'ended',sequence:3});
       assert.equal((await req('GET',path('assets',a.item('image').id,same.id),otherStudent.token)).statusCode,200);
+    });
+    await t.test('a resource read and concurrent end serialize on the session lock',async()=>{
+      // Pause a real disk acquisition after authorization while holding the read
+      // transaction. A separate end operation must wait for its session row lock.
+      let entered!:()=>void,proceed!:()=>void;
+      const reading=new Promise<void>(resolve=>{entered=resolve;});
+      const gate=new Promise<void>(resolve=>{proceed=resolve;});
+      pauseRead={key:a.item('image').key,entered,proceed:gate};
+      const download=req('GET',path('assets',a.item('image').id,same.id),otherStudent.token);
+      let stop:ReturnType<typeof req>|undefined;
+      try{
+        await Promise.race([reading,new Promise<never>((_resolve,reject)=>{
+          const timer=setTimeout(()=>reject(new Error('asset read did not enter')),5000);timer.unref();
+        })]);
+        stop=req('POST',path('end',undefined,same.id),host.token,{commandId:randomUUID(),expectedSequence:0});
+        // Observe PostgreSQL itself, not an arbitrary fixed sleep: the end
+        // transaction must be waiting on the row lock held by the read.
+        const until=Date.now()+5000;
+        let waiting=false;
+        while(Date.now()<until){
+          const result=await pool.query(`
+            SELECT EXISTS(
+              SELECT 1 FROM pg_stat_activity
+              WHERE datname=current_database() AND wait_event_type='Lock'
+                AND query LIKE '%FOR UPDATE OF s FOR SHARE OF m,u,r%'
+                AND pid<>pg_backend_pid()
+            ) AS waiting
+          `);
+          if(result.rows[0]?.waiting){waiting=true;break;}
+          await new Promise(resolve=>setTimeout(resolve,20));
+        }
+        assert.equal(waiting,true,'end must wait for authorized byte acquisition');
+      }finally{pauseRead=undefined;proceed();}
+      const first=await download;
+      assert.equal(first.statusCode,200,first.body);
+      assert.deepEqual(first.rawPayload,a.item('image').bytes);
+      assert.ok(stop);
+      const end=await stop;assert.equal(end.statusCode,200,end.body);
+      assert.equal((await req('GET',path('assets',a.item('image').id,same.id),otherStudent.token)).statusCode,409);
+      assert.equal((await req('GET',path('slides',a.first,same.id),otherStudent.token)).statusCode,409);
     });
     // Immutable approved fixture rows remain in disposable TEST_DATABASE_URL.
   }finally{if(app)await app.close();await pool.end();await rm(root,{recursive:true,force:true});}
