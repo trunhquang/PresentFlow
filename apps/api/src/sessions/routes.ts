@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { AuthError } from '../auth/errors.js';
 import type { Principal } from '../auth/service.js';
-import type { RoomSessionService } from './service.js';
+import type { RoomSessionService, SlideCommand } from './service.js';
 
 const id={type:'string',pattern:'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'};
 const text={type:'string',minLength:1,maxLength:120};
@@ -12,6 +12,11 @@ const slide=object({slideId:id,title:{type:'string'},body:{type:'string'},author
 const liveProps={sessionId:id,state:{type:'string',const:'live'},sequence:seq,currentSlideId:id,currentSlide:slide};
 const live=object({...liveProps,releasedSlides:{type:'array',items:object({slideId:id,ordinal:{type:'integer',minimum:1}})}},Object.keys(liveProps));
 const snapshot={anyOf:[ended,live]};
+const command= {oneOf:[
+  object({commandId:id,expectedSequence:seq,action:{type:'string',enum:['next','previous']}}),
+  object({commandId:id,expectedSequence:seq,action:{type:'string',const:'jump'},slideId:id})
+]};
+const receipt=object({commandId:id,sequence:seq,currentSlideId:id});
 const roomResponse=object({roomId:id,name:text});
 const startResponse=object({sessionId:id,joinCode:{type:'string'},joinExpiresAt:{type:'string'},snapshot});
 const joinResponse=object({sessionId:id,membershipId:id,role:{type:'string',const:'participant'},token:{type:'string'},expiresAt:{type:'string'},snapshot});
@@ -59,6 +64,10 @@ export function registerSessionRoutes(app:FastifyInstance,service:RoomSessionSer
   app.get<{Params:{id:string}}>('/v1/sessions/:id/snapshot',{
     schema:{params:object({id}),response:{200:snapshot}}
   },async request=>service.snapshot(await authenticate(request),request.params.id));
+
+  app.post<{Params:{id:string};Body:SlideCommand}>('/v1/sessions/:id/commands',{
+    schema:{params:object({id}),body:command,response:{200:receipt}}
+  },async request=>service.moveSlide(await authenticate(request),request.params.id,request.body));
 
   app.post<{Params:{id:string};Body:{commandId:string;expectedSequence:number}}>('/v1/sessions/:id/end',{
     schema:{params:object({id}),body:object({commandId:id,expectedSequence:seq}),response:{200:ended}}

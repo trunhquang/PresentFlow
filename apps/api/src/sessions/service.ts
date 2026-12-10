@@ -9,6 +9,10 @@ type SlideDto={slideId:string;title:string;body:string;authorizedAssetIds:string
 type ReleasedSlide={slideId:string;ordinal:number};
 type LiveSnapshot={sessionId:string;state:'live';sequence:number;currentSlideId:string;currentSlide:SlideDto;releasedSlides?:ReleasedSlide[]};
 export type Snapshot=EndedSnapshot|LiveSnapshot;
+export type SlideCommand={commandId:string;expectedSequence:number}&(
+  {action:'next'|'previous'}|{action:'jump';slideId:string}
+);
+export type SlideReceipt={commandId:string;sequence:number;currentSlideId:string};
 type EndInput={commandId:string;expectedSequence:number};
 type SessionRow={id:string;state:'live'|'ended';sequence:string;current_slide_id:string};
 const badInput=()=>new AuthError(422,'INVALID_INPUT');
@@ -131,6 +135,74 @@ export class RoomSessionService {
       result.releasedSlides=released.rows.map(x=>({slideId:x.id,ordinal:x.ordinal}));
     }
     return result;
+  }
+
+  async moveSlide(principal:Principal,sessionId:string,input:SlideCommand):Promise<SlideReceipt>{
+    const sid=identifier(sessionId),commandId=identifier(input.commandId);
+    if(!Number.isSafeInteger(input.expectedSequence)||input.expectedSequence<0)throw badInput();
+    if(input.action!=='next'&&input.action!=='previous'&&input.action!=='jump')throw badInput();
+    if(input.action!=='jump'&&'slideId' in input)throw badInput();
+    const targetId=input.action==='jump'?identifier(input.slideId):null;
+    // Hash normalized, typed payload; same UUID casing is the same command.
+    const hash=createHash('sha256').update(JSON.stringify({
+      action:input.action,expectedSequence:input.expectedSequence,slideId:targetId
+    })).digest();
+    return this.transaction(async db=>{
+      // Identical authorization and session-row locking as endSession.
+      // Check receipt before live/sequence checks to permit exact replay after end.
+      const access=await this.auth.requireSession(principal,sid,'receipt',db,'write');
+      const prior=await db.query<{
+        actor_membership_id:string;operation:string;payload_hash:Buffer;response_sequence:string;response_slide_id:string
+      }>(`
+        SELECT actor_membership_id,operation,payload_hash,response_sequence,response_slide_id
+        FROM command_receipts WHERE session_id=$1 AND command_id=$2
+      `,[sid,commandId]);
+      const receipt=prior.rows[0];
+      if(receipt){
+        if(receipt.actor_membership_id!==access.membershipId||receipt.operation!=='slide'||!receipt.payload_hash.equals(hash))throw conflict();
+        return {commandId,sequence:sequence(receipt.response_sequence),currentSlideId:receipt.response_slide_id};
+      }
+      if(access.state==='ended')throw ended();
+      const state=await db.query<{sequence:string;deck_revision_id:string;current_slide_id:string;ordinal:number}>(`
+        SELECT s.sequence,s.deck_revision_id,s.current_slide_id,sl.ordinal
+        FROM sessions s JOIN slides sl ON (sl.id,sl.revision_id)=(s.current_slide_id,s.deck_revision_id)
+        WHERE s.id=$1
+      `,[sid]);
+      const row=state.rows[0];if(!row)throw notFound();
+      if(sequence(row.sequence)!==input.expectedSequence)throw stale();
+      if(input.expectedSequence===Number.MAX_SAFE_INTEGER)throw new AuthError(409,'SEQUENCE_EXHAUSTED');
+      // Adjacent slide in immutable deck ORDER, not ordinal +/- 1. Gaps are valid.
+      // Jump selects one ID from the pinned revision, never a range.
+      const selected=targetId!==null
+        ?await db.query<{id:string}>('SELECT id FROM slides WHERE revision_id=$1 AND id=$2',[row.deck_revision_id,targetId])
+        :await db.query<{id:string}>(input.action==='next'
+          ?'SELECT id FROM slides WHERE revision_id=$1 AND ordinal>$2 ORDER BY ordinal ASC LIMIT 1'
+          :'SELECT id FROM slides WHERE revision_id=$1 AND ordinal<$2 ORDER BY ordinal DESC LIMIT 1',
+          [row.deck_revision_id,row.ordinal]);
+      const next=selected.rows[0]?.id;
+      if(!next){if(targetId!==null)throw notFound();throw new AuthError(409,'SLIDE_BOUNDARY');}
+      if(next===row.current_slide_id)throw new AuthError(409,'SLIDE_ALREADY_CURRENT');
+      // One transaction: release exactly the target, move current, increment
+      // sequence, persist immutable receipt and invalidation outbox event.
+      // Previously released entries are retained on backtracking or revisiting.
+      await db.query(`
+        INSERT INTO releases(session_id,deck_revision_id,slide_id) VALUES($1,$2,$3)
+        ON CONFLICT (session_id,slide_id) DO NOTHING
+      `,[sid,row.deck_revision_id,next]);
+      const changed=await db.query<{sequence:string}>(`
+        UPDATE sessions SET current_slide_id=$1,sequence=sequence+1
+        WHERE id=$2 AND state='live' AND sequence=$3 RETURNING sequence
+      `,[next,sid,input.expectedSequence]);
+      const result=changed.rows[0];if(!result)throw stale();
+      const nextSequence=sequence(result.sequence);
+      await db.query(`
+        INSERT INTO command_receipts(session_id,command_id,actor_membership_id,payload_hash,response_sequence,response_slide_id,operation)
+        VALUES($1,$2,$3,$4,$5,$6,'slide')
+      `,[sid,commandId,access.membershipId,hash,nextSequence,next]);
+      await db.query("INSERT INTO outbox(session_id,sequence,event_type) VALUES($1,$2,'session.changed')",[sid,nextSequence]);
+      // No event is emitted from the transaction; delivery belongs to F001-08.
+      return {commandId,sequence:nextSequence,currentSlideId:next};
+    });
   }
 
   async endSession(principal:Principal,sessionId:string,input:EndInput):Promise<EndedSnapshot>{

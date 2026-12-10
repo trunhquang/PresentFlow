@@ -10,7 +10,8 @@ Foundation and auth source-level acceptance recorded in merged PR #4 and #5. Dep
 Evidence: PR #4 locked-install CI 48504766903; PR #5 combined CI 48505182561. Flutter wrappers and physical device builds: F001-15; real IdP/client setup and transactional authorization integration: F001-05/07/08/13/17.
 
 ## Phase 1: host commands and server
-- [ ] F001-05 Room creation, join, start/end session and authorized snapshots (US1/US5).
+- [x] F001-05 Room creation, join, start/end session and authorized snapshots (US1/US5).
+  Evidence: PR #6 merged a73dd07, CI 48506204321 (40 API tests, Web/Mobile green).
 - [ ] F001-06 Atomic next/previous/jump, release-set invariant, expected sequence, idempotent command receipts (US2).
 - [ ] F001-07 Authorized slide and asset retrieval, private host notes/preview DTO; no deck preload (US6).
 - [ ] F001-08 Socket authenticated subscription, minimal event after commit, outbox recovery, session-scoped reconnect; socket cross-room/auth negative tests.
