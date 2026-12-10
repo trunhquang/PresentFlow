@@ -4,6 +4,9 @@ import {api,ApiError,explain,sessionPath,type Slide} from '../api';
 import {SlideStage} from '../slide-stage';
 import {parseJoin,parseSlide,viewSelection,type JoinResult} from './state';
 import {useParticipantSync,type Connection,type Terminal} from './sync';
+import {useNotes} from './use-notes';
+import {NoteEditor} from './note-editor';
+import {Materials} from './materials';
 
 function Brand(){return <div className="brand"><span className="mark" aria-hidden="true">PF</span><div><strong>PresentFlow</strong><small>FOCUS CLASSROOM</small></div></div>;}
 export default function ParticipantApp({socketOrigin}:{socketOrigin:string}){
@@ -33,7 +36,7 @@ export default function ParticipantApp({socketOrigin}:{socketOrigin:string}){
   if(terminal)return <main className="signin" id="main"><Brand/><section className="panel login-card" data-testid="participant-terminal">
     <p className="eyebrow">KHÔNG GIAN SINH VIÊN</p>
     <h1>{terminal==='ended'?'Phiên học đã kết thúc':terminal==='expired'?'Quyền tham gia đã hết hạn':'Không còn quyền truy cập phiên'}</h1>
-    <p className="muted">Nội dung slide và thông tin xác thực đã được loại khỏi giao diện. Bạn có thể tham gia một phiên khác bằng mã mới.</p>
+    <p className="muted">Nội dung slide, bản nháp chưa lưu và thông tin xác thực đã được loại khỏi giao diện. Bạn có thể tham gia một phiên khác bằng mã mới.</p>
     <button className="primary" onClick={leave}>Tham gia phiên khác</button>
     <a className="secondary-link" href="/">Về trang chủ</a>
   </section></main>;
@@ -55,7 +58,9 @@ export default function ParticipantApp({socketOrigin}:{socketOrigin:string}){
 
 const connectionText:Record<Connection,string>={connecting:'Đang kết nối',syncing:'Đang đồng bộ',live:'Đã kết nối realtime',http:'Đồng bộ qua HTTP',offline:'Mất kết nối — bản gần nhất'};
 function ParticipantSession({join,socketOrigin,terminate,leave}:{join:JoinResult;socketOrigin:string;terminate:(reason:Terminal)=>void;leave:()=>void}){
-  const {snapshot,connection,refresh,accessError}=useParticipantSync(join,socketOrigin,terminate);
+  const {snapshot,connection,refresh,accessError,accessReady}=useParticipantSync(join,socketOrigin,terminate);
+  const notes=useNotes(join,accessReady,accessError);
+  const [workspace,setWorkspace]=useState<'slides'|'notes'|'materials'>('slides');
   const [reviewId,setReviewId]=useState<string|null>(null);
   const [collapsed,setCollapsed]=useState(false);
   const [confirmLeave,setConfirmLeave]=useState(false);
@@ -63,9 +68,14 @@ function ParticipantSession({join,socketOrigin,terminate,leave}:{join:JoinResult
   const review=selection.mode==='review';
   const currentOrdinal=snapshot.releasedSlides.find(s=>s.slideId===snapshot.currentSlideId)!.ordinal;
   const selectedOrdinal=snapshot.releasedSlides.find(s=>s.slideId===selection.slideId)!.ordinal;
-  function goLive(){setReviewId(null);refresh();}
+  function goLive(){setWorkspace('slides');setReviewId(null);refresh();}
+  function openWorkspace(kind:'slides'|'notes'|'materials'){
+    setWorkspace(kind);
+    if(kind!=='slides'){setReviewId(selection.slideId);if(kind==='notes')notes.open(selection.slideId);}
+  }
+  function focusNote(){if(window.innerWidth<=800)setCollapsed(true);}
   function choose(id:string){
-    if(snapshot.releasedSlides.some(s=>s.slideId===id)){setReviewId(id);setCollapsed(false);}
+    if(snapshot.releasedSlides.some(s=>s.slideId===id)){setReviewId(id);setCollapsed(false);if(workspace==='notes')notes.open(id);}
   }
   const index=snapshot.releasedSlides.findIndex(s=>s.slideId===selection.slideId);
   const previous=snapshot.releasedSlides[index-1],next=snapshot.releasedSlides[index+1];
@@ -84,13 +94,15 @@ function ParticipantSession({join,socketOrigin,terminate,leave}:{join:JoinResult
       {connection==='offline'&&<p className="notice" role="status">Đang hiển thị nội dung đã nhận gần nhất. Kết nối lại để cập nhật; không có quyền mở slide chưa công bố.</p>}
       {connection==='http'&&<p className="notice" role="status">Kênh realtime chưa sẵn sàng. Hệ thống đang đối soát qua HTTP.</p>}
       {connection==='syncing'&&<p className="notice" role="status">Đang lấy trạng thái mới từ máy chủ.</p>}
-      {confirmLeave&&<section className="panel stack" role="alertdialog" aria-label="Xác nhận rời phiên"><h2>Rời phiên học?</h2><p>Bạn sẽ cần mã tham gia để vào lại với quyền sinh viên mới.</p><div className="actions"><button onClick={()=>setConfirmLeave(false)}>Hủy</button><button className="danger-button" onClick={leave}>Xác nhận rời phiên</button></div></section>}
+      {confirmLeave&&<section className="panel stack" role="alertdialog" aria-label="Xác nhận rời phiên"><h2>Rời phiên học?</h2><p>Bạn sẽ cần mã tham gia để vào lại với quyền sinh viên mới.</p>{notes.unsaved&&<p className="error">Bạn còn ghi chú chưa lưu. Rời phiên sẽ bỏ bản nháp chưa được xác nhận.</p>}<div className="actions"><button onClick={()=>setConfirmLeave(false)}>Hủy</button><button className="danger-button" onClick={leave}>Xác nhận rời phiên</button></div></section>}
       <div className={'participant-grid '+(review?'reviewing':'following')}>
         <div className="stack participant-content">
-          <div className="row"><h2>{review?'Slide đang xem lại':'Slide đang trình chiếu'}</h2><span className={'pill '+(!review&&connection==='live'?'live':'')}>Slide {selectedOrdinal}</span></div>
-          {review?<ReviewStage key={selection.slideId} join={join} slideId={selection.slideId} initial={selection.slideId===snapshot.currentSlideId?snapshot.currentSlide:undefined} ordinal={selectedOrdinal} accessError={accessError} connection={connection}/>:<SlideStage key={snapshot.currentSlideId} slide={snapshot.currentSlide} token={join.token} sessionId={join.sessionId} ordinal={currentOrdinal} testId="participant-stage" onAccessError={accessError}/>}
+          <nav className="workspace-tabs" aria-label="Không gian cá nhân"><button aria-pressed={workspace==='slides'} onClick={()=>openWorkspace('slides')}>Bài giảng</button><button aria-pressed={workspace==='notes'} onClick={()=>openWorkspace('notes')}>Ghi chú</button><button aria-pressed={workspace==='materials'} onClick={()=>openWorkspace('materials')}>Tài liệu</button></nav>
+          {notes.unsaved&&<p className="notice small" data-testid="unsaved-notes">Có ghi chú chưa được xác nhận lưu trong phiên này.</p>}
+          <div className="row"><h2>{workspace==='notes'?'Ghi chú cá nhân':workspace==='materials'?'Tài liệu đã công bố':review?'Slide đang xem lại':'Slide đang trình chiếu'}</h2><span className={'pill '+(!review&&connection==='live'?'live':'')}>Slide {selectedOrdinal}</span></div>
+          {workspace==='notes'?<NoteEditor key={selection.slideId} notes={notes} slideId={selection.slideId} ordinal={selectedOrdinal} online={accessReady} onFocus={focusNote}/>:workspace==='materials'?<Materials key={selection.slideId} join={join} slideId={selection.slideId} ordinal={selectedOrdinal} initial={selection.slideId===snapshot.currentSlideId?snapshot.currentSlide:undefined} online={accessReady} accessError={accessError}/>:review?<ReviewStage key={selection.slideId} join={join} slideId={selection.slideId} initial={selection.slideId===snapshot.currentSlideId?snapshot.currentSlide:undefined} ordinal={selectedOrdinal} accessError={accessError} connection={connection}/>:<SlideStage key={snapshot.currentSlideId} slide={snapshot.currentSlide} token={join.token} sessionId={join.sessionId} ordinal={currentOrdinal} testId="participant-stage" onAccessError={accessError}/>}
           <div className="controls"><button disabled={!previous} onClick={()=>previous&&choose(previous.slideId)}>‹ Slide đã mở trước</button><span className="small muted">Slide {selectedOrdinal}</span><button disabled={!next} onClick={()=>next&&choose(next.slideId)}>Slide đã mở tiếp ›</button></div>
-          <section className="panel stack"><h2>Không gian cá nhân</h2><p className="muted">Bạn có thể xem lại bài giảng mà không làm thay đổi màn hình của lớp. Ghi chú và kho tài liệu riêng sẽ được kết nối ở F001-12.</p></section>
+          <section className="panel stack"><h2>Không gian cá nhân</h2><p className="muted">Ghi chú và tài liệu gắn với slide đang chọn. Mini Live tiếp tục cập nhật độc lập khi bạn làm việc.</p></section>
         </div>
         {review&&<section className="panel stack mini-live" aria-label="Mini Live"><div className="row"><div><h2>Mini Live</h2><p className="small muted" data-testid="mini-ordinal">{connection==='live'?'Đang chiếu':'Bản gần nhất'} · Slide {currentOrdinal}</p></div><button aria-expanded={!collapsed} aria-controls="mini-live-stage" onClick={()=>setCollapsed(v=>!v)}>{collapsed?'Mở Mini Live':'Thu gọn'}</button></div>
           {!collapsed&&<div id="mini-live-stage"><SlideStage key={snapshot.currentSlideId} slide={snapshot.currentSlide} token={join.token} sessionId={join.sessionId} ordinal={currentOrdinal} compact testId="participant-mini" onAccessError={accessError}/></div>}
