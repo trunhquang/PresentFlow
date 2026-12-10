@@ -42,16 +42,21 @@ export async function consumeJoinAttempt(pool: Pool, secret: Buffer, sourceIp: s
   const key = createHmac('sha256',secret).update('source:v1:').update(sourceIp.toLowerCase()).digest();
   const global = createHmac('sha256',secret).update('join-global:v1').digest();
   const { rows } = await pool.query<{ scope: string; attempts: number }>(`
-    WITH bucket AS (SELECT date_trunc('minute',clock_timestamp()) AS start)
+    WITH bucket AS (SELECT date_trunc('minute',clock_timestamp()) AS start),
+      global_attempt AS (
+        INSERT INTO join_attempt_windows(scope,key_digest,window_start,attempts)
+        SELECT 'global',$1::bytea,start,1 FROM bucket
+        ON CONFLICT (scope,key_digest,window_start) DO UPDATE
+          SET attempts=LEAST(join_attempt_windows.attempts+1,1201)
+        RETURNING window_start,attempts
+      )
     INSERT INTO join_attempt_windows(scope,key_digest,window_start,attempts)
-      SELECT x.scope,x.digest,b.start,1 FROM bucket b
-      CROSS JOIN (VALUES ('global',$1::bytea),('source',$2::bytea)) AS x(scope,digest)
-      ORDER BY x.scope
+      SELECT 'source',$2::bytea,window_start,1 FROM global_attempt WHERE attempts<=1200
     ON CONFLICT (scope,key_digest,window_start) DO UPDATE
-      SET attempts=LEAST(join_attempt_windows.attempts+1,601)
+      SET attempts=LEAST(join_attempt_windows.attempts+1,121)
     RETURNING scope,attempts
   `,[global,key]);
-  if (rows.length !== 2 || rows.some(row=>row.attempts > (row.scope==='source' ? 10 : 600))) {
+  if (rows.length !== 1 || rows.some(row=>row.attempts > 120)) {
     throw new AuthError(429,'JOIN_RATE_LIMITED');
   }
 }
