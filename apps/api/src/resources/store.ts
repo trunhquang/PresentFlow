@@ -6,6 +6,7 @@ import { AuthError } from '../auth/errors.js';
 
 export const MAX_ASSET_BYTES=8*1024*1024;
 const KEY=/^sha256:([a-f0-9]{64})$/;
+export const isContentKey=(value:string)=>KEY.test(value);
 export const assetUnavailable=()=>new AuthError(503,'ASSET_UNAVAILABLE');
 export interface PrivateAssetStore {
   // This is an internal adapter, never accepts a caller-supplied object key.

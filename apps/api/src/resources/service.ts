@@ -2,7 +2,7 @@ import type { Pool,PoolClient } from 'pg';
 import { AuthService,type Principal } from '../auth/service.js';
 import { AuthError,forbidden,notFound,unauthorized } from '../auth/errors.js';
 import { uuidPattern } from '../auth/credentials.js';
-import { assetUnavailable,contentKey,MAX_ASSET_BYTES,type PrivateAssetStore } from './store.js';
+import { assetUnavailable,contentKey,isContentKey,MAX_ASSET_BYTES,type PrivateAssetStore } from './store.js';
 
 type SlideRow={id:string;title:string;body:string;ordinal:number;speaker_notes?:string};
 type AssetRow={id:string;slide_id:string;object_key:string;media_type:string;kind:string};
@@ -92,6 +92,7 @@ export class SlideAssetService{
       await this.auth.requireSlide(principal,sid,row.slide_id,'asset',db,'read');
       // The adapter is swappable, but this service independently validates
       // byte length and digest even if a different storage adapter is provided.
+      if(!isContentKey(row.object_key))throw assetUnavailable();
       const bytes=await this.store.readVerified(row.object_key);
       if(!Buffer.isBuffer(bytes)||bytes.length<1||bytes.length>MAX_ASSET_BYTES||contentKey(bytes)!==row.object_key)throw assetUnavailable();
       const media=validMedia(bytes,row.kind,row.media_type);
