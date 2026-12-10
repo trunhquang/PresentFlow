@@ -13,3 +13,5 @@ All evidence comes from CI results, not inferred from committed code. This is th
 Initial foundation CI 48499483992: Web PASS; API typecheck and 4/4 tests PASS, npm audit FAIL (transitive ws high); Mobile dependency install PASS, analyzer FAIL (two deprecated Material imports; widget test did not run). Fixes submitted for ws and Material migration; matching CI verification pending. No completion claims yet.
 
 Foundation CI 48499790112 on 11f0f43 passed all three jobs (API/PostgreSQL, Next.js, Flutter). Lock artifacts available; foundation still draft pending lockfile, lint and immutability acceptance. Authentication branch is stacked on foundation. F001-04 CI and independent review pending; no room/live/resource routes opened.
+
+Foundation follow-up accepted: PR #4 merged be2bf2c; run 48504766903 passed locked npm/pub installs, lint, and approved revision/slide/asset metadata immutability. PR #5 synchronizes those changes; jose integrity is taken from actual PR #5 lock artifact 16381151940. Auth fixtures approve after insert and retain immutable synthetic revisions only in a disposable test database. Combined CI required.

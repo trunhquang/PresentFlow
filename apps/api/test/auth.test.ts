@@ -51,8 +51,9 @@ test('F001-04 real PostgreSQL authorization, signed JWTs, HTTP and Socket.IO', {
       roomIds.push(room);
       await db.query("INSERT INTO rooms(id,owner_user_id,name) VALUES($1,$2,'Auth test room')",[room,owner]);
       await db.query("INSERT INTO decks(id,room_id,title) VALUES($1,$2,'Auth deck')",[deck,room]);
-      await db.query("INSERT INTO deck_revisions(id,deck_id,room_id,revision,approved_at) VALUES($1,$2,$3,1,now())",[rev,deck,room]);
+      await db.query("INSERT INTO deck_revisions(id,deck_id,room_id,revision) VALUES($1,$2,$3,1)",[rev,deck,room]);
       await db.query("INSERT INTO slides(id,revision_id,ordinal,title,body,speaker_notes) VALUES($1,$4,1,'Past','Past','private'),($2,$4,2,'Current','Current','private'),($3,$4,3,'Future','Future','private')",[past,current,future,rev]);
+      await db.query('UPDATE deck_revisions SET approved_at=now() WHERE id=$1',[rev]);
       return {room,rev,past,current,future,owner};
     }
     async function makeSession(db:PoolClient,r:Awaited<ReturnType<typeof makeRoom>>){
@@ -203,11 +204,8 @@ test('F001-04 real PostgreSQL authorization, signed JWTs, HTTP and Socket.IO', {
       await db.query('DELETE FROM memberships WHERE session_id=ANY($1::uuid[])',[sessionIds]);
       await db.query('DELETE FROM releases WHERE session_id=ANY($1::uuid[])',[sessionIds]);
       await db.query('DELETE FROM sessions WHERE id=ANY($1::uuid[])',[sessionIds]);
-      await db.query('DELETE FROM slides WHERE revision_id IN(SELECT id FROM deck_revisions WHERE room_id=ANY($1::uuid[]))',[roomIds]);
-      await db.query('DELETE FROM deck_revisions WHERE room_id=ANY($1::uuid[])',[roomIds]);
-      await db.query('DELETE FROM decks WHERE room_id=ANY($1::uuid[])',[roomIds]);
-      await db.query('DELETE FROM rooms WHERE id=ANY($1::uuid[])',[roomIds]);
-      await db.query('DELETE FROM users WHERE id=ANY($1::uuid[])',[users]);
+      // Approved revisions cannot be deleted; immutable synthetic fixtures are
+      // retained only in the dedicated disposable CI/test database.
     });
     await pool.end();
   }

@@ -44,7 +44,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: if test -f package-lock.json; then npm ci; else npm install --no-fund; fi
+      - run: npm ci --no-fund
+      - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm audit --audit-level=high
@@ -66,8 +67,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: if test -f package-lock.json; then npm ci; else npm install --no-fund; fi
+      - run: npm ci --no-fund
       - run: npm run build
+      - run: npm run lint
       - run: npm run typecheck
       - run: npm audit --audit-level=high
       - uses: actions/upload-artifact@v4
@@ -88,7 +90,7 @@ jobs:
         working-directory: apps/mobile
         run: |
           flutter --version
-          flutter pub get
+          flutter pub get --enforce-lockfile
           flutter analyze
           flutter test
       - uses: actions/upload-artifact@v4
