@@ -98,3 +98,59 @@ jobs:
         with:
           name: mobile-dependency-lock
           path: apps/mobile/pubspec.lock
+
+  web-presenter-e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: presentflow_ci
+          POSTGRES_PASSWORD: ephemeral_ci_only
+          POSTGRES_DB: presentflow_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U presentflow_ci -d presentflow_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgresql://presentflow_ci:ephemeral_ci_only@127.0.0.1:5432/presentflow_test
+      PF_API_ORIGIN: http://127.0.0.1:3101
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-fund && npm run build
+        working-directory: apps/api
+      - run: npm ci --no-fund && npm run build
+        working-directory: apps/web
+      - name: Install isolated browser test runner (same pinned version as prototype)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pf-browser" --no-save --no-package-lock playwright@1.51.1
+          "$RUNNER_TEMP/pf-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Run production web presenter with real API and database
+        run: |
+          export PF_E2E_FIXTURE="$RUNNER_TEMP/presenter-fixture.json"
+          export PF_E2E_EVIDENCE="$GITHUB_WORKSPACE/apps/web/evidence"
+          node apps/api/test-support/presenter-ci.mjs > "$RUNNER_TEMP/pf-api.log" 2>&1 &
+          API_PID=$!
+          (cd apps/web && npm start -- --hostname 127.0.0.1 --port 3100) > "$RUNNER_TEMP/pf-web.log" 2>&1 &
+          WEB_PID=$!
+          trap 'kill "$API_PID" "$WEB_PID" 2>/dev/null || true; rm -f "$PF_E2E_FIXTURE"' EXIT
+          for attempt in $(seq 1 60); do
+            if test -s "$PF_E2E_FIXTURE" && curl -fsS http://127.0.0.1:3100/ >/dev/null; then break; fi
+            sleep 1
+          done
+          test -s "$PF_E2E_FIXTURE"
+          curl -fsS http://127.0.0.1:3100/ >/dev/null
+          NODE_PATH="$RUNNER_TEMP/pf-browser/node_modules" node apps/web/test/presenter.e2e.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-presenter-screenshots
+          path: apps/web/evidence/

@@ -101,6 +101,22 @@ test('F001-05 HTTP room/session lifecycle on real PostgreSQL with signed JWT and
       assert.equal(rc.statusCode,201,rc.body);sameRoomSession=rc.json().sessionId;codeSame=rc.json().joinCode;
       assert.notEqual(codeSame,codeA);
     });
+    await t.test('teacher workspace lists only owned rooms, approved revisions and active host sessions',async()=>{
+      const r=await request('GET','/v1/teacher/workspace',teacher);
+      assert.equal(r.statusCode,200,r.body);
+      const w=r.json();
+      assert.deepEqual(Object.keys(w).sort(),['limited','revisions','rooms','sessions']);
+      assert.deepEqual(w.rooms,[{roomId:roomA,name:'Lớp A'}]);
+      assert.deepEqual(w.revisions.map((x:{revisionId:string})=>x.revisionId),[a.revision]);
+      assert.deepEqual(w.sessions.map((x:{sessionId:string})=>x.sessionId).sort(),[sessionA,sameRoomSession].sort());
+      for(const hidden of [roomB,b.revision,sessionB,codeA,codeB,'join_code_digest','PRIVATE_NOTES','FUTURE_ANSWER'])assert.ok(!r.body.includes(hidden));
+      assert.equal(r.headers['cache-control'],'no-store');
+      const other=await request('GET','/v1/teacher/workspace',foreign);
+      assert.equal(other.statusCode,200,other.body);assert.deepEqual(other.json().rooms,[{roomId:roomB,name:'Lớp B'}]);
+      assert.equal((await request('GET','/v1/teacher/workspace',nonTeacher)).statusCode,403);
+      assert.equal((await request('GET','/v1/teacher/workspace')).statusCode,401);
+      assert.equal((await request('GET','/v1/teacher/workspace?ownerUserId='+users[1],teacher)).statusCode,422);
+    });
     await t.test('join counts invalid attempts, rejects role injection, returns a scoped opaque participant token',async()=>{
       const invalid=await request('POST','/v1/join',undefined,{code:'invalid',displayName:'Learner'});
       assert.equal(invalid.statusCode,404);

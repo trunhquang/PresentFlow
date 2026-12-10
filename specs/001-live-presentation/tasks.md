@@ -18,8 +18,9 @@ Evidence: PR #4 locked-install CI 48504766903; PR #5 combined CI 48505182561. Fl
   Evidence: PR #8 merged 147bee8, CI 48511912583 (59 API tests) and main push 48512419928 green. Cloud storage/import remain follow-up.
 - [x] F001-08 Socket authenticated subscription, minimal event after commit, outbox recovery, session-scoped reconnect; socket cross-room/auth negative tests.
   Evidence: PR #9 merged e2c94b8, CI 48514121330 (68 API tests, Web/Mobile green). Single instance; client integration later.
-- [ ] F001-09 Notes API with membership isolation, version conflict and local retry semantics.
+- [x] F001-09 Notes API with membership isolation, version conflict and local retry semantics.
 ## Phase 2: web
+  Evidence: PR #10 merged 2ff39a6; CI 48515543774 (79 API tests), main 48516681141 green.
 - [ ] F001-10 Build responsive teacher room/session and presenter navigation using DESIGN.md; use API rather than prototype localStorage.
 - [ ] F001-11 Implement participant join/live/review with released-only navigation, pinned collapsible mini-stage, Go Live, offline and stale-event recovery.
 - [ ] F001-12 Integrate notes/materials with draft preservation, loading/error/empty states; keyboard/touch/responsive tests.

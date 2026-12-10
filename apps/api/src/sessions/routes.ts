@@ -37,6 +37,15 @@ export function registerSessionRoutes(app:FastifyInstance,service:RoomSessionSer
     return reply.header('Cache-Control','no-store').code(e.status).send({code:e.code,message:e.code});
   });
 
+  app.get('/v1/teacher/workspace',{
+    schema:{querystring:object({}),response:{200:object({
+      rooms:{type:'array',items:object({roomId:id,name:text})},
+      revisions:{type:'array',items:object({revisionId:id,roomId:id,title:{type:'string'},revision:{type:'integer',minimum:1}})},
+      sessions:{type:'array',items:object({sessionId:id,roomId:id,title:{type:'string'}})},
+      limited:{type:'boolean'}
+    })}}
+  },async request=>service.workspace(await authenticate(request)));
+
   app.post<{Body:{name:string}}>('/v1/rooms',{
     schema:{body:object({name:text}),response:{201:roomResponse}}
   },async(request,reply)=>{

@@ -30,3 +30,6 @@ PR #8 merged 147bee8; PR CI 48511912583 and main CI 48512419928 passed. F001-07 
 
 ## F001-09 — Private Notes
 PR #9 merged e2c94b8 after PR CI 48514121330 (68/68 API tests, Web/Mobile PASS). F001-08 source scope accepted. F001-09 uses existing membership/release-constrained notes table, atomic version compare-and-set, safe convergent retry and independent default-off API. Matching CI pending. Web/Flutter local draft UI remains F001-12/14/15.
+
+## F001-10 — Web Presenter
+PR #10 merged 2ff39a6, main CI 48516681141 green. F001-09 source accepted. F001-10 adds scoped workspace API and production Next teacher UI, fixed authenticated API proxy, memory-only provisioned OIDC token, polling sequence reconciliation and exact-command retry. Production browser CI and screenshots pending. Provider login, QR/projector, AI/import, participant UI and actual Web socket subscription deferred as documented.
