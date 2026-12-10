@@ -4,6 +4,12 @@ const fs = require('node:fs');
 const {chromium} = require('playwright');
 const routes=['login','dashboard','rooms','create','editor','aiquiz','lobby','presenter','projector','join','live','review','materials','quiz','questions','feedback','reports','settings'];
 const origin='http://localhost:8080/';
+// Fail immediately on inline script syntax errors rather than waiting for DOM timeout.
+const source=fs.readFileSync('index.html','utf8');
+const inline=source.match(/<script>([\s\S]*?)<\/script>/);
+assert.ok(inline,'missing prototype script');
+new Function(inline[1]);
+console.log('PASS: inline JavaScript syntax');
 const url=(view,actor='A',room='A1B2C3')=>origin+'?view='+view+'&actor='+actor+'&room='+room;
 (async()=>{
   fs.mkdirSync('evidence',{recursive:true});
@@ -11,11 +17,14 @@ const url=(view,actor='A',room='A1B2C3')=>origin+'?view='+view+'&actor='+actor+'
   try{
     const context=await browser.newContext({viewport:{width:1440,height:960}});
     const page=await context.newPage();const errors=[];
-    page.on('pageerror',e=>errors.push(e.message));
+    page.on('pageerror',e=>{errors.push(e.message);console.error('Browser error:',e.message);});
     for(const width of [1440,390,375,768,1024]){
       await page.setViewportSize({width,height:width<800?844:960});
       for(const view of routes){
-        await page.goto(url(view));await page.locator('#main').waitFor();
+        console.log('Checking '+width+'px / '+view);
+        const response=await page.goto(url(view));
+        assert.ok(response&&response.ok(),'HTTP error: '+view);
+        try { await page.locator('#main').waitFor({timeout:10000}); } catch(e) { throw new Error('Route '+view+' at '+width+'px failed: '+errors.join('; '), {cause:e}); }
         const dims=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,width:innerWidth}));
         assert.ok(dims.scroll<=dims.width+2,view+' horizontal overflow at '+width+': '+JSON.stringify(dims));
         if(width===1440||width===390)await page.screenshot({path:'evidence/'+width+'-'+view+'.png',fullPage:true});
