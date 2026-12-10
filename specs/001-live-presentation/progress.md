@@ -36,3 +36,6 @@ PR #10 merged 2ff39a6, main CI 48516681141 green. F001-09 source accepted. F001-
 
 ## F001-11 — Web Participant
 PR #11 merged a5846d2, PR CI 48518283062 green. F001-11 production /join, authorized released-only review/mini live, actual Socket.IO invalidation transport, strict snapshot/sequence recovery, HTTP fallback, privacy cleanup. Unit and multi-context Chromium evidence pending exact head CI. Notes/materials F001-12; device persistence, IdP and deployment gateway remain later gates.
+
+## F001-12 — Web Notes & Materials
+PR #12 merged b53f181 after green PR CI 48520530422. F001-12 integrates private per-slide note state, debounce, CAS conflict/recovery, memory-only drafts, released material preview/download and keyboard-safe mini stage. Matching CI pending. No durable cross-reload drafts, device/IdP or full acceptance claims.

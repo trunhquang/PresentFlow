@@ -12,10 +12,10 @@ export class ApiError extends Error{
   constructor(readonly status:number,readonly code:string){super(code);}
 }
 const root='/api/pf/v1';
-export async function response(token:string,path:string,payload?:unknown,signal?:AbortSignal){
+export async function response(token:string,path:string,payload?:unknown,signal?:AbortSignal,method?:'PUT'){
   let result:Response;
   try{
-    result=await fetch(root+path,{method:payload===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(payload===undefined?{}:{'Content-Type':'application/json'})},
+    result=await fetch(root+path,{method:method??(payload===undefined?'GET':'POST'),headers:{...(token?{Authorization:'Bearer '+token}:{}),...(payload===undefined?{}:{'Content-Type':'application/json'})},
       body:payload===undefined?undefined:JSON.stringify(payload),signal,cache:'no-store',credentials:'omit'});
   }catch{throw new ApiError(503,'CONNECTION_LOST');}
   if(!result.ok){
@@ -24,8 +24,8 @@ export async function response(token:string,path:string,payload?:unknown,signal?
   }
   return result;
 }
-export async function api<T>(token:string,path:string,payload?:unknown,signal?:AbortSignal):Promise<T>{
-  const r=await response(token,path,payload,signal);
+export async function api<T>(token:string,path:string,payload?:unknown,signal?:AbortSignal,method?:'PUT'):Promise<T>{
+  const r=await response(token,path,payload,signal,method);
   try{return await r.json() as T;}catch{throw new ApiError(503,'INVALID_RESPONSE');}
 }
 export const denied=(error:unknown)=>error instanceof ApiError&&[401,403,404].includes(error.status);
@@ -41,6 +41,9 @@ export function explain(error:unknown){
     SLIDE_BOUNDARY:'Đã tới giới hạn bài giảng.',
     SLIDE_ALREADY_CURRENT:'Slide này đang được trình chiếu.',
     JOIN_RATE_LIMITED:'Quá nhiều lượt tham gia. Vui lòng thử lại sau một phút.',
+    NOTE_VERSION_CONFLICT:'Ghi chú đã thay đổi trên máy chủ.',
+    NOTE_VERSION_EXHAUSTED:'Ghi chú đã đạt giới hạn phiên bản.',
+    ASSET_UNAVAILABLE:'Tài nguyên chưa khả dụng.',
     INVALID_INPUT:'Thông tin nhập chưa hợp lệ.',
     CONNECTION_LOST:'Không thể kết nối. Kiểm tra kết nối rồi thử lại.',
     SERVICE_UNAVAILABLE:'Máy chủ chưa sẵn sàng hoặc kết nối gián đoạn.',

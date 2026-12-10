@@ -33,3 +33,19 @@
   .mini-live .stage h3{font-size:16px}.mini-live .stage p{font-size:13px}
   .mini-live .stage-assets .slide-image{max-height:65px}
 }
+
+/* F001-12: private note/material workspace; no shared content mutation. */
+.workspace-tabs{display:flex;flex-wrap:wrap;gap:8px;padding:6px;border:1px solid var(--border);border-radius:10px;background:white}
+.workspace-tabs button{flex:1 1 92px}
+.workspace-tabs button[aria-pressed=true],.material-list button[aria-pressed=true]{background:#E9EFFF;color:var(--hover);border-color:var(--action)}
+.note-editor textarea{font:inherit;line-height:1.6;padding:12px;border:1px solid var(--border);border-radius:8px;width:100%;min-height:160px;resize:vertical;color:var(--ink,#172033);background:white;scroll-margin-top:150px;overflow-wrap:anywhere}
+.note-editor textarea:focus-visible{outline:3px solid var(--action);outline-offset:2px}
+.note-conflict{padding:12px;border:1px solid #e0b0ab;border-radius:8px;background:#fff8f2}
+.note-remote{padding:12px;background:white;border:1px solid var(--border);border-radius:8px;max-height:260px;overflow:auto}
+.note-remote p{margin-top:8px}
+.material-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}
+.material-preview{padding:12px;border:1px solid var(--border);border-radius:8px;background:#F5F7FA;min-width:0}
+.material-image{max-width:100%;max-height:480px;object-fit:contain}
+.material-text{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto;margin:0;padding:12px;background:white;border-radius:6px}
+.material-download{display:inline-flex;align-items:center;min-height:44px;align-self:start}
+@media(max-width:800px){.note-editor textarea{font-size:16px;scroll-margin-top:120px}.note-editor .actions button{min-height:44px}}

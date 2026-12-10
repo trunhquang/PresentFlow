@@ -4,7 +4,8 @@ export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const uuid='[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 const session='v1/sessions/'+uuid;
-const getRoutes=new RegExp('^(v1/auth/me|v1/teacher/workspace|'+session+'/(snapshot|presenter|slides/'+uuid+'|assets/'+uuid+'))$');
+const getRoutes=new RegExp('^(v1/auth/me|v1/teacher/workspace|'+session+'/(snapshot|presenter|slides/'+uuid+'(?:/note)?|assets/'+uuid+'))$');
+const putRoutes=new RegExp('^'+session+'/slides/'+uuid+'/note$');
 const postRoutes=new RegExp('^(v1/join|v1/rooms|v1/rooms/'+uuid+'/sessions|'+session+'/(commands|end))$');
 const error=(status:number,code:string)=>Response.json({code,message:code},{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 function origin(){
@@ -15,12 +16,12 @@ function origin(){
   if((url.protocol!=='https:'&&!(url.protocol==='http:'&&loopback))||url.username||url.password||url.pathname!=='/'||url.search||url.hash)throw Error('Invalid API origin');
   return url.origin;
 }
-async function body(request:Request):Promise<Uint8Array>{
+async function body(request:Request,limit:number):Promise<Uint8Array>{
   const reader=request.body?.getReader();if(!reader)return new Uint8Array();
   const chunks:Uint8Array[]=[];let size=0;
   try{
     for(;;){const result=await reader.read();if(result.done)break;
-      size+=result.value.byteLength;if(size>65536){await reader.cancel();throw Error('Too large');}
+      size+=result.value.byteLength;if(size>limit){await reader.cancel();throw Error('Too large');}
       chunks.push(result.value);}
   }finally{reader.releaseLock();}
   const result=new Uint8Array(size);let pos=0;
@@ -30,10 +31,10 @@ async function body(request:Request):Promise<Uint8Array>{
 type Context={params:Promise<{path:string[]}>};
 async function bridge(request:Request,context:Context){
   const path=(await context.params).path.join('/');
-  const get=request.method==='GET';
-  if(new URL(request.url).search||!(get?getRoutes:postRoutes).test(path))return error(404,'NOT_FOUND');
+  const get=request.method==='GET',put=request.method==='PUT';
+  if(new URL(request.url).search||!(get?getRoutes:put?putRoutes:postRoutes).test(path))return error(404,'NOT_FOUND');
   const authorization=request.headers.get('authorization');
-  const publicJoin=!get&&path==='v1/join';
+  const publicJoin=request.method==='POST'&&path==='v1/join';
   // Join is the only public route; reject caller identity and never trust
   // caller-provided forwarding or IP headers.
   if(publicJoin?authorization!==null:(!authorization||authorization.length>8200||!/^Bearer [A-Za-z0-9_.-]+$/i.test(authorization)))return error(401,'UNAUTHORIZED');
@@ -42,7 +43,7 @@ async function bridge(request:Request,context:Context){
   let payload:Uint8Array|undefined;
   if(!get){
     if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')??''))return error(422,'INVALID_INPUT');
-    try{payload=await body(request);}catch{return error(422,'INVALID_INPUT');}
+    try{payload=await body(request,put?640*1024:65536);}catch{return error(422,'INVALID_INPUT');}
     headers['Content-Type']='application/json';
   }
   try{
@@ -65,3 +66,5 @@ async function bridge(request:Request,context:Context){
 }
 export async function GET(request:Request,context:Context){return bridge(request,context);}
 export async function POST(request:Request,context:Context){return bridge(request,context);}
+
+export async function PUT(request:Request,context:Context){return bridge(request,context);}

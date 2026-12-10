@@ -18,6 +18,7 @@ function transportOrigin(value:string){
 export function useParticipantSync(join:JoinResult,socketOrigin:string,terminate:(reason:Terminal)=>void){
   const [snapshot,setSnapshot]=useState<LiveSnapshot>(join.snapshot);
   const [connection,setConnection]=useState<Connection>('connecting');
+  const [accessReady,setAccessReady]=useState(false);
   const refreshRef=useRef<()=>void>(()=>{});
   const accessRef=useRef<(error:unknown)=>void>(()=>{});
   const refresh=useCallback(()=>refreshRef.current(),[]);
@@ -33,7 +34,7 @@ export function useParticipantSync(join:JoinResult,socketOrigin:string,terminate
     const isExpired=()=>Date.now()>=Date.parse(join.expiresAt);
     function finish(reason:Terminal){
       if(stopped)return;
-      stopped=true;
+      stopped=true;setAccessReady(false);
       controller?.abort();
       socket?.disconnect();
       if(retry)clearTimeout(retry);
@@ -51,7 +52,7 @@ export function useParticipantSync(join:JoinResult,socketOrigin:string,terminate
     function requestRefresh(){
       if(stopped)return;
       if(isExpired()){finish('expired');return;}
-      if(!navigator.onLine){setConnection('offline');return;}
+      if(!navigator.onLine){setAccessReady(false);setConnection('offline');return;}
       dirty=true;
       if(!running)void drain();
     }
@@ -66,7 +67,7 @@ export function useParticipantSync(join:JoinResult,socketOrigin:string,terminate
           try{
             const raw=await api<unknown>(token,sessionPath(sessionId,'snapshot'),undefined,controller.signal);
             if(stopped)return;
-            if(!navigator.onLine){setConnection('offline');return;}
+            if(!navigator.onLine){setAccessReady(false);setConnection('offline');return;}
             if(isExpired()){finish('expired');return;}
             const next=acceptSnapshot(current,parseSnapshot(raw,sessionId),watermark);
             if(!next){failures++;setConnection('syncing');retryLater();continue;}
@@ -74,12 +75,12 @@ export function useParticipantSync(join:JoinResult,socketOrigin:string,terminate
             if(retry){clearTimeout(retry);retry=undefined;}
             if(next.state==='ended'){finish('ended');return;}
             current=next;watermark=Math.max(watermark,next.sequence);
-            setSnapshot(next);setConnection(socketReady?'live':'http');
+            setSnapshot(next);setAccessReady(true);setConnection(socketReady?'live':'http');
             connect();
           }catch(error){
             if(stopped)return;
             if(denied(error)){finish(isExpired()?'expired':'denied');return;}
-            failures++;setConnection('offline');retryLater();
+            failures++;setAccessReady(false);setConnection('offline');retryLater();
           }
         }
       }finally{running=false;if(dirty&&!stopped)retryLater();}
@@ -92,16 +93,16 @@ export function useParticipantSync(join:JoinResult,socketOrigin:string,terminate
     }
     function lost(){
       if(stopped)return;
-      socketReady=false;nextConnectAt=Date.now()+2000;
+      socketReady=false;setAccessReady(false);nextConnectAt=Date.now()+2000;
       setConnection(navigator.onLine?'syncing':'offline');requestRefresh();
     }
     function online(){
       if(stopped)return;
-      nextConnectAt=0;setConnection('syncing');requestRefresh();connect();
+      nextConnectAt=0;setAccessReady(false);setConnection('syncing');requestRefresh();connect();
     }
     function offline(){
       if(stopped)return;
-      socketReady=false;setConnection('offline');controller?.abort();socket?.disconnect();
+      socketReady=false;setAccessReady(false);setConnection('offline');controller?.abort();socket?.disconnect();
     }
     function visible(){if(document.visibilityState==='visible')requestRefresh();}
     refreshRef.current=requestRefresh;
@@ -146,5 +147,5 @@ export function useParticipantSync(join:JoinResult,socketOrigin:string,terminate
       document.removeEventListener('visibilitychange',visible);
     };
   },[join,socketOrigin,terminate]);
-  return {snapshot,connection,refresh,accessError};
+  return {snapshot,connection,refresh,accessError,accessReady};
 }

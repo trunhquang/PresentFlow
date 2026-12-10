@@ -71,7 +71,7 @@ jobs:
       - run: npm run build
       - run: npm run lint
       - run: npm run typecheck
-      - run: node --experimental-strip-types --test test/participant-state.test.mjs
+      - run: node --experimental-strip-types --test test/participant-state.test.mjs test/notes-state.test.mjs
       - run: npm audit --audit-level=high
       - uses: actions/upload-artifact@v4
         if: always()
@@ -140,6 +140,7 @@ jobs:
           export PF_E2E_FIXTURE="$RUNNER_TEMP/presenter-fixture.json"
           export PF_E2E_EVIDENCE="$GITHUB_WORKSPACE/apps/web/evidence"
           export PF_PARTICIPANT_EVIDENCE="$GITHUB_WORKSPACE/apps/web/evidence-participant"
+          export PF_NOTES_EVIDENCE="$GITHUB_WORKSPACE/apps/web/evidence-notes"
           node apps/api/test-support/presenter-ci.mjs > "$RUNNER_TEMP/pf-api.log" 2>&1 &
           API_PID=$!
           (cd apps/web && npm start -- --hostname 127.0.0.1 --port 3100) > "$RUNNER_TEMP/pf-web.log" 2>&1 &
@@ -153,6 +154,7 @@ jobs:
           curl -fsS http://127.0.0.1:3100/ >/dev/null
           NODE_PATH="$RUNNER_TEMP/pf-browser/node_modules" node apps/web/test/presenter.e2e.cjs
           NODE_PATH="$RUNNER_TEMP/pf-browser/node_modules" node apps/web/test/participant.e2e.cjs
+          NODE_PATH="$RUNNER_TEMP/pf-browser/node_modules" node apps/web/test/notes-materials.e2e.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -163,3 +165,8 @@ jobs:
         with:
           name: web-participant-screenshots
           path: apps/web/evidence-participant/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-notes-materials-screenshots
+          path: apps/web/evidence-notes/
