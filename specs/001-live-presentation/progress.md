@@ -24,3 +24,6 @@ PR #6 merged a73dd07 after CI 48506204321 (40/40 API tests, Web and Mobile PASS)
 
 ## F001-07 — Slide and asset access
 PR #7 merged 1209ca2, CI 48508713791 passed 49 API tests and Web/Mobile. F001-06 accepted in source scope. F001-07 adds separately gated single-slide and private presenter DTO routes, authorized byte retrieval through bounded local content-addressed storage, integrity verification, no-store and media guards. Matching CI pending. S3 deployment adapter and original document conversion/sanitization remain integration gates; PDF pages served as per-page raster output only.
+
+## F001-08 — Realtime synchronization
+PR #8 merged 147bee8; PR CI 48511912583 and main CI 48512419928 passed. F001-07 source scope accepted, with cloud adapter/ingestion follow-ups. Realtime dispatcher and socket subscriptions implemented, exact matching CI pending. Single API instance, explicit default-off flag, metadata-only hints, snapshot recovery. F001-09 onward remain open.
