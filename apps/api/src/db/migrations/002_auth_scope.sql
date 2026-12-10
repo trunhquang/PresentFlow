@@ -15,7 +15,7 @@ CREATE TABLE join_attempt_windows (
   scope text NOT NULL CHECK (scope IN ('global','source')),
   key_digest bytea NOT NULL CHECK (octet_length(key_digest)=32),
   window_start timestamptz NOT NULL,
-  attempts integer NOT NULL CHECK (attempts BETWEEN 1 AND 601),
+  attempts integer NOT NULL CHECK (attempts BETWEEN 1 AND 1201),
   PRIMARY KEY(scope,key_digest,window_start)
 );
 CREATE INDEX join_attempt_expiry ON join_attempt_windows(window_start);
