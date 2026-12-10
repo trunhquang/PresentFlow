@@ -21,7 +21,7 @@ cd apps/web
 npm ci
 npm run dev
 ```
-Next.js shell at http://localhost:3000. It contains no embedded slide data. Not yet connected to room APIs.
+Next.js Web Presenter at http://localhost:3000. Set PF_API_ORIGIN=http://127.0.0.1:3001 in the web process; enable room/session and slide/asset flags on the API. Use a real configured, provisioned teacher access token; approved deck content must be seeded by trusted ingestion, no demo auth or embedded deck. See docs/implementation/F001-10-web-presenter.md. Browser smoke uses the production build against disposable PostgreSQL and signed test JWTs.
 
 ```sh
 cd apps/mobile

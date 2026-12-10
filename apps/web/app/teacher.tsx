@@ -222,7 +222,7 @@ function PresenterView({token,active,back}:{token:string;active:Active;back:()=>
     {confirmEnd&&<section className="panel stack" role="alertdialog" aria-label="Xác nhận kết thúc phiên"><h2>Kết thúc phiên học?</h2><p>Sinh viên sẽ không thể tiếp tục lấy nội dung mới hoặc lưu ghi chú. Thao tác này không thể hoàn tác.</p><div className="actions"><button disabled={busy} onClick={()=>setConfirmEnd(false)}>Hủy</button><button className="danger-button" disabled={!enabled} onClick={stop}>Xác nhận kết thúc</button></div></section>}
     {state==='ended'?<section className="panel stack"><h2>Phiên đã kết thúc</h2><p className="muted">Nội dung phiên không còn được truy cập. Quay lại phòng để bắt đầu phiên mới.</p><button onClick={back}>Về phòng học</button></section>:state==='denied'?<section className="panel"><h2>Không có quyền truy cập phiên</h2><p>Quay lại phòng hoặc đăng nhập lại.</p></section>:data?<div className="presenter-grid">
       <section className="panel stack outline"><h2>Dàn ý</h2><p className="small muted">Riêng tư · Giảng viên</p>{data.outline.map(s=><button key={s.slideId} className="outline-button" aria-current={s.slideId===data.currentSlide.slideId?'true':undefined} disabled={!enabled||s.slideId===data.currentSlide.slideId} onClick={()=>move('jump',s.slideId)}><span>{s.ordinal}</span><span>{s.title}</span></button>)}</section>
-      <div className="stack current-column"><div className="row"><h2>Slide hiện tại</h2><span className="pill live">LIVE</span></div>
+      <div className="stack current-column"><div className="row"><h2>Slide hiện tại</h2><span className={state==='ready'?'pill live':'pill warn'}>{state==='ready'?'LIVE':'Bản gần nhất'}</span></div>
       <SlideStage key={data.currentSlide.slideId} slide={data.currentSlide} token={token} sessionId={id} ordinal={data.outline[position]?.ordinal}/>
       <div className="controls"><button disabled={!enabled||position<=0} onClick={()=>move('previous')}>‹ Trước</button><strong>Slide {position+1} / {data.outline.length}</strong><button className="primary" disabled={!enabled||position>=data.outline.length-1} onClick={()=>move('next')}>Tiếp ›</button></div>
       <section className="panel stack private"><h2>Ghi chú giảng viên <span className="pill">Riêng tư</span></h2><p className="preserve" data-testid="speaker-notes">{data.speakerNotes||'Chưa có ghi chú.'}</p></section></div>
@@ -231,11 +231,11 @@ function PresenterView({token,active,back}:{token:string;active:Active;back:()=>
   </div>;
 }
 function SlideStage({slide,token,sessionId,ordinal,compact=false}:{slide:Slide;token:string;sessionId:string;ordinal?:number;compact?:boolean}){
-  const [showAll,setShowAll]=useState(false);
-  const ids=showAll?slide.authorizedAssetIds:slide.authorizedAssetIds.slice(0,4);
+  const [assetCount,setAssetCount]=useState(4);
+  const ids=slide.authorizedAssetIds.slice(0,assetCount);
   return <article className={'stage '+(compact?'compact':'')} data-testid={compact?'preview-stage':'current-stage'}><span className="stage-meta">{ordinal===undefined?'PRESENTFLOW':'SLIDE '+String(ordinal).padStart(2,'0')}</span><h3>{slide.title}</h3><p className="preserve">{slide.body}</p>
     {ids.length>0&&<div className="stage-assets">{ids.map(assetId=><Asset key={assetId} token={token} sessionId={sessionId} assetId={assetId}/>)}</div>}
-    {!showAll&&slide.authorizedAssetIds.length>4&&<button onClick={()=>setShowAll(true)}>Xem thêm tài nguyên ({slide.authorizedAssetIds.length-4})</button>}
+    {assetCount<slide.authorizedAssetIds.length&&<button onClick={()=>setAssetCount(n=>n+4)}>Xem thêm tài nguyên ({slide.authorizedAssetIds.length-assetCount})</button>}
   </article>;
 }
 function Asset({token,sessionId,assetId}:{token:string;sessionId:string;assetId:string}){
