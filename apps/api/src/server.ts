@@ -1,7 +1,7 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { Server as SocketServer, type Socket } from 'socket.io';
 import type { Pool } from 'pg';
-import { AuthService, type Principal } from './auth/service.js';
+import { AuthService, type Principal, type SessionAccess } from './auth/service.js';
 import { AuthError, unauthorized } from './auth/errors.js';
 import { bearer } from './auth/credentials.js';
 import { RoomSessionService } from './sessions/service.js';
@@ -9,7 +9,6 @@ import { registerSessionRoutes } from './sessions/routes.js';
 import { SlideAssetService } from './resources/service.js';
 import { registerResourceRoutes } from './resources/routes.js';
 import type { PrivateAssetStore } from './resources/store.js';
-import type { SessionAccess } from './auth/service.js';
 import { RealtimeDispatcher } from './realtime/dispatcher.js';
 
 export interface ServerOptions {
