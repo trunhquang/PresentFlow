@@ -119,8 +119,6 @@ jobs:
     env:
       TEST_DATABASE_URL: postgresql://presentflow_ci:ephemeral_ci_only@127.0.0.1:5432/presentflow_test
       PF_API_ORIGIN: http://127.0.0.1:3101
-      PF_E2E_FIXTURE: ${{ runner.temp }}/presenter-fixture.json
-      PF_E2E_EVIDENCE: ${{ github.workspace }}/apps/web/evidence
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       - uses: actions/checkout@v4
@@ -137,6 +135,8 @@ jobs:
           "$RUNNER_TEMP/pf-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Run production web presenter with real API and database
         run: |
+          export PF_E2E_FIXTURE="$RUNNER_TEMP/presenter-fixture.json"
+          export PF_E2E_EVIDENCE="$GITHUB_WORKSPACE/apps/web/evidence"
           node apps/api/test-support/presenter-ci.mjs > "$RUNNER_TEMP/pf-api.log" 2>&1 &
           API_PID=$!
           (cd apps/web && npm start -- --hostname 127.0.0.1 --port 3100) > "$RUNNER_TEMP/pf-web.log" 2>&1 &
