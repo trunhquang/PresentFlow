@@ -1,7 +1,7 @@
 # Product requirements — baseline v2
 Source: user's original multi-room proposal + 3-page final-project brief, summarized without uploading the original attachment. This baseline supersedes earlier draft which deferred AI.
 ## Purpose
-Help instructors prepare, teach and adapt to class feedback. Students follow live, revisit released content or work independently without disrupting others. Web-first; responsive phone/PWA. Native app and commercial SaaS billing are later.
+Help instructors prepare, teach and adapt to class feedback. Students follow live, revisit released content or work independently without disrupting others. Web and Flutter mobile are first-class product surfaces (user scope update 2026-12-10). Teacher desktop web and projector web are the primary large-screen interfaces; mobile supports student and teacher workflows. Both UI prototypes must be reviewed before feature implementation. Commercial SaaS billing is later.
 ## Requirements traceability
 | ID | Requirement | Priority | Spec |
 |---|---|---|---|
@@ -31,6 +31,6 @@ Help instructors prepare, teach and adapt to class feedback. Students follow liv
 | R24 | Laptop + projector + two phones end-to-end demonstration | P0 | 007 |
 | R25 | Server-enforced released-slide/asset/answer authorization | P0 | 001 |
 ## Product boundaries
-No video conference, full PowerPoint fidelity, collaborative slide authoring, AI auto-publishing, billing or native mobile in MVP. PDF viewing is supplemental; original PPTX stays private. Presenter may jump; release only displayed slide, retain previously released slides when moving back. Quiz results stay private until explicit publication. Default one attempt per participant per quiz run; new run for retest. Discussion may be moderated questions rather than a public chat in MVP; public discussion and collaborative whiteboard P1.
+No video conference, full PowerPoint fidelity, collaborative slide authoring, AI auto-publishing, billing in MVP. Mobile Flutter implementation follows the approved prototype and feature specs; projector production is a dedicated web surface. PDF viewing is supplemental; original PPTX stays private. Presenter may jump; release only displayed slide, retain previously released slides when moving back. Quiz results stay private until explicit publication. Default one attempt per participant per quiz run; new run for retest. Discussion may be moderated questions rather than a public chat in MVP; public discussion and collaborative whiteboard P1.
 ## Success criteria (proposed, not measured)
 All R01–R25 accepted, 0 unauthorized asset disclosures, no cross-room events, no double-counted or late submissions, real AI response verified, demo reproducible. Test 100 viewers/room as stretch; target p95 live update under 1s on test network, document conditions. Validate with 3–5 instructors and 8–12 learners; observe lesson creation, independent review, quiz and recovery.
