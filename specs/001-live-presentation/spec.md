@@ -1,6 +1,6 @@
 # Feature 001 — Secure multi-room live presentation
 
-Status: proposed specification for review. Scope R09, R10, R14, R15, R25 (slide/asset part); quiz-answer gating is separately implemented in 005. Dependency: prototype quality gate PR #2 must be verified before coding production clients. Source: PRD, architecture, Focus Classroom design, S03/S07–S13/S18, T03/T06/T10/T12. This is a manually authored Spec Kit-style artifact, not a claim that Spec Kit CLI was executed.
+Status: reviewed for phased implementation (2026-12-10). Scope R09, R10, R14, R15, R25 (slide/asset part); quiz-answer gating is separately implemented in 005. Dependency: prototype quality gate PR #2 passed and merged (run 48497823683). Source: PRD, architecture, Focus Classroom design, S03/S07–S13/S18, T03/T06/T10/T12. This is a manually authored Spec Kit-style artifact, not a claim that Spec Kit CLI was executed.
 
 ## User stories and acceptance
 
@@ -17,10 +17,10 @@ A late joiner sees authorized current slide and released list. Follow mode appli
 A learner can write private notes linked to a released slide and access only released material assets. Notes are scoped to membership and session; another participant cannot fetch them. Save and retry show acknowledged versus unsaved state; loss of connection does not discard draft. A pinned/collapsible live preview remains accessible without covering primary controls, including mobile keyboard use.
 
 ### US5 — Reconnect without stale state (P0)
-On reconnect obtain current authorized snapshot, ignore duplicate/older events, fetch snapshot on sequence gap. Keep valid local review cursor and unsaved notes; never infer release from arrival order. Ended sessions reject mutation and clearly display ended state; access policy for after-class review is out of scope until explicitly decided.
+On reconnect obtain current authorized snapshot, ignore duplicate/older events, fetch snapshot on sequence gap. Keep valid local review cursor and unsaved notes; never infer release from arrival order. Ended sessions reject mutation and clearly display ended state; after ending, existing scoped credentials may fetch an ended metadata-only snapshot but no new slide/asset content, join, notes or commands. Previously received content cannot be revoked; after-class access is deferred.
 
 ### US6 — Server protects unpublished content (P0)
-All API/asset/socket paths check identity, membership, session, role and release policy. A student cannot retrieve future slides, thumbnails, notes, full deck, other-room content or host control. UI hiding is not a security boundary. Host-only preview stays on host DTO and channel. Projector base role is session-scoped read-only; dedicated projector pairing/UI delivered in feature 004.
+All API/asset/socket paths check identity, membership, session, role and release policy. A student cannot retrieve unreleased slides/thumbnails, private speaker notes, another participant's notes, full deck, other-room content or host control. UI hiding is not a security boundary. Host-only preview stays on host DTO and channel. Projector base role is session-scoped read-only; dedicated projector pairing/UI delivered in feature 004.
 
 ## Invariants
 - Session references an immutable deck revision; release is a set of slide IDs, not a max index.
@@ -35,3 +35,10 @@ Actual AI/PPTX ingestion, quiz lifecycle, public results, general Q&A, casting, 
 
 ## Acceptance evidence
 T03, T06, T10 and T12: DB-backed API authorization/concurrency tests; socket auth and reconnect tests; web+Flutter client review tests; end-to-end two rooms and multiple devices. No production feature complete based on prototype localStorage or in-memory Flutter.
+
+## Clarified defaults
+- A host is a provisioned teacher identity verified by an OIDC issuer and an explicit server-side entitlement; never inferred from a self-asserted role. The issuer/provider is deployment configuration, not hardwired to a vendor.
+- Guest access uses high-entropy opaque credentials stored as hashes, bound to a membership and one session, with bounded lifetime and revocation. Join codes are random, time-bounded, rate-limited and confer participant access only.
+- Projector is read-only and current-slide-only; prior released slides are a participant capability, not a projector capability. Projector pairing comes in 004.
+- An exact retry of a previously accepted command may return its immutable receipt after end; it never mutates state. All new mutations after end are rejected.
+- Lock placeholders, if displayed, contain ordinal only (no unreleased IDs, names, thumbnails or answer data).
