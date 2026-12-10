@@ -24,8 +24,10 @@ test('PostgreSQL migration and cross-session/release constraints', {skip: !url},
         const room=randomUUID(), deck=randomUUID(), rev=randomUUID(), slide=randomUUID(), locked=randomUUID(), session=randomUUID(), member=randomUUID();
         await c.query("INSERT INTO rooms(id,owner_user_id,name) VALUES($1,$2,'Synthetic room')",[room,teacher]);
         await c.query("INSERT INTO decks(id,room_id,title) VALUES($1,$2,'Synthetic deck')",[deck,room]);
-        await c.query("INSERT INTO deck_revisions(id,deck_id,room_id,revision,approved_at) VALUES($1,$2,$3,1,now())",[rev,deck,room]);
+        await c.query("INSERT INTO deck_revisions(id,deck_id,room_id,revision) VALUES($1,$2,$3,1)",[rev,deck,room]);
         await c.query("INSERT INTO slides(id,revision_id,ordinal,title,body) VALUES($1,$3,1,'Welcome','Released'),($2,$3,2,'Future','Unreleased')",[slide,locked,rev]);
+        await c.query("INSERT INTO assets(id,slide_id,object_key,media_type,kind) VALUES($1,$2,$3,'image/png','image')",[randomUUID(),slide,'test/'+slide]);
+        await c.query("UPDATE deck_revisions SET approved_at=now() WHERE id=$1",[rev]);
         await c.query("INSERT INTO sessions(id,room_id,deck_revision_id,current_slide_id,join_code_digest,join_expires_at) VALUES($1,$2,$3,$4,$5,now()+interval '1 hour')",[session,room,rev,slide,randomBytes(32)]);
         await c.query("INSERT INTO releases(session_id,deck_revision_id,slide_id) VALUES($1,$2,$3)",[session,rev,slide]);
         await c.query("INSERT INTO memberships(id,session_id,room_id,role,display_name) VALUES($1,$2,$3,'participant','Synthetic learner')",[member,session,room]);
@@ -38,6 +40,11 @@ test('PostgreSQL migration and cross-session/release constraints', {skip: !url},
         try { await assert.rejects(db.query(sql,params), (err:unknown)=>typeof err==='object'&&err!==null&&'code' in err&&err.code===code); }
         finally { await db.query('ROLLBACK TO SAVEPOINT negative'); await db.query('RELEASE SAVEPOINT negative'); }
       }
+      await rejects("UPDATE slides SET body='changed' WHERE id=$1",[a.slide],'23514');
+      await rejects("DELETE FROM slides WHERE id=$1",[a.locked],'23514');
+      await rejects("UPDATE deck_revisions SET approved_at=NULL WHERE id=$1",[a.rev],'23514');
+      await rejects("UPDATE assets SET object_key='changed' WHERE slide_id=$1",[a.slide],'23514');
+      await rejects("INSERT INTO slides(id,revision_id,ordinal,title,body) VALUES($1,$2,3,'New','New')",[randomUUID(),a.rev],'23514');
       await rejects('INSERT INTO releases(session_id,deck_revision_id,slide_id) VALUES($1,$2,$3)',[a.session,b.rev,b.slide]);
       await rejects('UPDATE sessions SET current_slide_id=$1 WHERE id=$2',[a.locked,a.session]);
       await rejects("INSERT INTO notes(session_id,membership_id,slide_id,body) VALUES($1,$2,$3,'private')",[a.session,b.member,a.slide]);
