@@ -193,7 +193,7 @@ class _ClassroomPrototypeState extends State<ClassroomPrototype> {
       Row(children: [const Expanded(child: Text('Bài giảng đang live', style: TextStyle(fontWeight: FontWeight.w700))),
         IconButton(tooltip: miniCollapsed ? 'Mở Live thu nhỏ' : 'Thu gọn Live', onPressed: () => setState(() => miniCollapsed = !miniCollapsed),
           icon: Icon(miniCollapsed ? Icons.expand_more : Icons.expand_less))]),
-      if (!miniCollapsed) Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 170), child: stageView(room.current, mini: true))),
+      if (!miniCollapsed && MediaQuery.of(context).viewInsets.bottom == 0) Align(alignment: Alignment.centerLeft, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 170), child: stageView(room.current, mini: true))),
       actions([status('LIVE · ${room.current+1}'), action('Về bài giảng', () => go('live'), main: true, icon: Icons.live_tv)])
     ]),
   );
@@ -360,7 +360,7 @@ class _ClassroomPrototypeState extends State<ClassroomPrototype> {
         if (['review','materials','quiz','questions'].contains(page)) Padding(padding: const EdgeInsets.fromLTRB(12,8,12,0), child: miniLive()),
         Expanded(child:SingleChildScrollView(key:ValueKey(page),padding:const EdgeInsets.all(12),child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:720),child:Column(
           crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(final child in content())... [child,const SizedBox(height:12)]])))))])),
-      bottomNavigationBar:NavigationBar(selectedIndex:idx<0?0:idx,onDestinationSelected:(i)=>go(bottom[i]),labelBehavior:NavigationDestinationLabelBehavior.alwaysShow,destinations:const[
+      bottomNavigationBar:MediaQuery.of(context).viewInsets.bottom > 0 ? null : NavigationBar(selectedIndex:idx<0?0:idx,onDestinationSelected:(i)=>go(bottom[i]),labelBehavior:NavigationDestinationLabelBehavior.alwaysShow,destinations:const[
         NavigationDestination(icon:Icon(Icons.dashboard_outlined),label:'Tổng quan'),
         NavigationDestination(icon:Icon(Icons.live_tv),label:'Live'),
         NavigationDestination(icon:Icon(Icons.history),label:'Xem lại'),
