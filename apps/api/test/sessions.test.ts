@@ -178,7 +178,7 @@ test('F001-05 HTTP room/session lifecycle on real PostgreSQL with signed JWT and
       const other=await request('GET','/v1/sessions/'+sessionB+'/snapshot',guestB);
       assert.equal(other.json().state,'live');
     });
-    await t.test('concurrent join/end serializes, expired codes fail and resource/command routes remain closed',async()=>{
+    await t.test('concurrent join/end serializes, expired codes fail and resource routes remain closed',async()=>{
       const [j,e]=await Promise.all([
         request('POST','/v1/join',undefined,{code:codeSame,displayName:'Race learner'}),
         request('POST','/v1/sessions/'+sameRoomSession+'/end',teacher,{commandId:randomUUID(),expectedSequence:0})
@@ -194,7 +194,7 @@ test('F001-05 HTTP room/session lifecycle on real PostgreSQL with signed JWT and
       assert.equal((await request('POST','/v1/join',undefined,{code:codeB,displayName:'Expired'})).statusCode,404);
       await pool.query('UPDATE guest_credentials SET revoked_at=now() WHERE membership_id=$1',[memberA]);
       assert.equal((await request('GET','/v1/sessions/'+sessionA+'/snapshot',guestA)).statusCode,401);
-      for(const path of ['/v1/sessions/'+sessionB+'/slides/'+b.future,'/v1/sessions/'+sessionB+'/assets/'+b.futureAsset,'/v1/sessions/'+sessionB+'/commands','/v1/sessions/'+sessionB+'/slides/'+b.first+'/note']){
+      for(const path of ['/v1/sessions/'+sessionB+'/slides/'+b.future,'/v1/sessions/'+sessionB+'/assets/'+b.futureAsset,'/v1/sessions/'+sessionB+'/slides/'+b.first+'/note']){
         assert.equal((await request('GET',path,guestB)).statusCode,404);
         assert.equal((await request('POST',path,foreign,{})).statusCode,404);
       }

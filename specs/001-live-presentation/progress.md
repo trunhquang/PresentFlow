@@ -18,3 +18,6 @@ Foundation follow-up accepted: PR #4 merged be2bf2c; run 48504766903 passed lock
 
 ## F001-05
 PR #4 foundation merged be2bf2c (locked-install CI 48504766903); PR #5 auth merged 45db884 (combined CI 48505182561). F001-01–04 accepted for source scope; deployment and actual device/issuer gates remain. F001-05 implementation: transactional create/start/join/snapshot/end, strict schemas, capability checks and default-off route flag. Await matching CI and review; no completion claim until verified. F001-06 onward remain open.
+
+## F001-06 — Slide release
+PR #6 merged a73dd07 after CI 48506204321 (40/40 API tests, Web and Mobile PASS). F001-05 accepted for source scope. Implement slide commands with transactional release, sequence, idempotency and outbox; matching CI/review pending. No arbitrary resource route or outbox delivery yet.
