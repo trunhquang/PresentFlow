@@ -197,6 +197,37 @@ void main(){
       final wid=await activeSession(api,host,workshop);
       final wcode=await invite(t);
       await shot(t,'07-workshop-presenter');
+      // FIX-08/10: exercise the actual presenter ExpansionTile against the
+      // workshop's two real server resources, independent of UUID ordering.
+      final workshopPresenter=await api.presenter(host,wid);
+      expect(workshopPresenter.current.assets.length,2);
+      final expandedId=workshopPresenter.current.assets.last;
+      final extra=key('host-material-$expandedId');
+      final header=find.descendant(of:extra,matching:find.byType(ListTile));
+      final resource=find.descendant(of:extra,matching:key(expandedId));
+      final isText=(workshop['attachments'] as List).first==expandedId;
+      final loaded=isText
+        ?find.descendant(of:resource,matching:find.textContaining('<script>không thực thi</script>'))
+        :find.descendant(of:resource,matching:find.byType(Image));
+      expect(resource,findsNothing);
+      expect(t.takeException(),isNull);
+      await tap(t,header,'expand presenter resource');
+      await seen(t,loaded,'authorized presenter resource bytes');
+      await t.ensureVisible(resource);await t.pump(const Duration(milliseconds:400));
+      expect(find.descendant(of:resource,matching:find.text('Không thể hiển thị ảnh.')),findsNothing);
+      expect(t.takeException(),isNull);
+      await shot(t,'diagnostic-workshop-resource-open');
+      await tap(t,header,'collapse presenter resource');
+      await waitFor(t,()=>resource.evaluate().isEmpty,'collapsed resource hidden');
+      await t.ensureVisible(header);await t.pump(const Duration(milliseconds:300));
+      expect(t.takeException(),isNull);
+      await shot(t,'diagnostic-workshop-resource-closed');
+      await tap(t,header,'reopen presenter resource');
+      await seen(t,loaded,'authorized presenter resource reopened');
+      await tap(t,header,'close reopened presenter resource');
+      await waitFor(t,()=>resource.evaluate().isEmpty,'reclosed resource hidden');
+      expect(t.takeException(),isNull);
+      print('PF_DEVICE_CHECK: presenter resources expanded collapsed and reopened');
       await hostBackAndLogout(t);
       await join(t,wcode,'Workshop attendee');
       await seen(t,key('participant-stage-${workshopSlides[0]}'),'workshop live');

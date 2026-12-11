@@ -423,3 +423,30 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 14
+
+  android-acceptance-matrix:
+    name: Verify 22 Android screenshots and 2 acceptance manifests
+    runs-on: ubuntu-24.04
+    needs: android-emulator
+    if: github.event_name != 'workflow_dispatch' || !inputs.input_only
+    timeout-minutes: 5
+    env:
+      PF_CHECKOUT_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-device-phone-evidence
+          path: device-matrix/phone
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-device-tablet-evidence
+          path: device-matrix/tablet
+      - name: Verify exact-checkout acceptance and actual PNG hashes
+        run: python3 apps/mobile/tool/ci/verify-device-matrix.py device-matrix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-acceptance-matrix
+          path: device-matrix/acceptance-matrix.json
+          if-no-files-found: error
+          retention-days: 14

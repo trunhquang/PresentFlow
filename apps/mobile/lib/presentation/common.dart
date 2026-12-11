@@ -24,9 +24,15 @@ String codeMessage(String code)=>switch(code){
 class Panel extends StatelessWidget {
   final List<Widget> children;
   const Panel({super.key,required this.children});
-  @override Widget build(BuildContext context)=>Container(
-    padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:Colors.white,border:Border.all(color:pfBorder),borderRadius:BorderRadius.circular(12)),
-    child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(var i=0;i<children.length;i++)...[if(i>0)const SizedBox(height:12),children[i]]]));
+  // Paint the surface and interactive ink on the same Material. An opaque
+  // DecoratedBox between ListTile and its Material hides ink and triggers a
+  // Flutter debug assertion. Keep the existing border, radius and inset.
+  @override Widget build(BuildContext context)=>Material(
+    color:Colors.white,
+    shape:RoundedRectangleBorder(side:const BorderSide(color:pfBorder),borderRadius:BorderRadius.circular(12)),
+    clipBehavior:Clip.antiAlias,
+    child:Padding(padding:const EdgeInsets.all(17),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(var i=0;i<children.length;i++)...[if(i>0)const SizedBox(height:12),children[i]]])));
 }
 class Tag extends StatelessWidget{
   final String label;final Color color;

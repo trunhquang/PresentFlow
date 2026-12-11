@@ -198,7 +198,9 @@ class _HostPageState extends State<_HostPage> with WidgetsBindingObserver{
             Panel(children:[heading('Ghi chú người trình bày'),const Tag('Riêng tư'),Text(p.speakerNotes.isEmpty?'Chưa có ghi chú.':p.speakerNotes,key:const ValueKey('speaker-notes'))]),
             Panel(children:[heading('Slide tiếp theo'),const Tag('Riêng tư'),if(p.next!=null)Stage(slide:p.next!,compact:true)else muted('Hết bài trình chiếu.')]),
             Panel(children:[heading('Dàn ý'),for(final s in p.outline)OutlinedButton(key:ValueKey('jump-${s.id}'),onPressed:enabled&&s.id!=p.current.id?()=>_host.move(Move.jump,target:s.id):null,child:Text('${s.ordinal}. ${s.title}'))]),
-            if(p.current.assets.length>1)Panel(children:[heading('Tài nguyên slide'),for(final id in p.current.assets.skip(1))ExpansionTile(title:Text('Tài nguyên ${p.current.assets.indexOf(id)+1}'),children:[if(state==HostState.ready)AssetView(key:ValueKey(id),load:()=>_asset(id))])]),
+            if(p.current.assets.length>1)Panel(children:[heading('Tài nguyên slide'),for(final id in p.current.assets.skip(1))ExpansionTile(
+              key:ValueKey('host-material-$id'),title:Text('Tài nguyên ${p.current.assets.indexOf(id)+1}'),
+              children:[if(state==HostState.ready)AssetView(key:ValueKey(id),load:()=>_asset(id))])]),
             muted('Quiz, câu hỏi và phản hồi sẽ được kết nối ở các feature tương ứng.'),
           ]
         ]
