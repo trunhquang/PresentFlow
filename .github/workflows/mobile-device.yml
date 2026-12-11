@@ -83,10 +83,10 @@ jobs:
       matrix:
         include:
           - profile: phone
-            size: 1080x2400
+            size: 1080x1920
             density: 440
           - profile: tablet
-            size: 1600x2560
+            size: 1600x1920
             density: 320
     services:
       postgres:

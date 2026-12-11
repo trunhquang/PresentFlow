@@ -101,8 +101,9 @@ device reverse tcp:3102 tcp:3102
 } | tr -d '\r' | tee "$PF_BOOT_EVIDENCE/device.txt"
 grep -Fxq 35 "$PF_BOOT_EVIDENCE/device.txt"
 grep -Fxq x86_64 "$PF_BOOT_EVIDENCE/device.txt"
-grep -Fq "$PF_EMULATOR_SIZE" "$PF_BOOT_EVIDENCE/device.txt"
-grep -Fq "$PF_EMULATOR_DENSITY" "$PF_BOOT_EVIDENCE/device.txt"
+grep -Fxq "Override size: $PF_EMULATOR_SIZE" "$PF_BOOT_EVIDENCE/device.txt" || { log "Display size mismatch: expected $PF_EMULATOR_SIZE"; exit 1; }
+grep -Fxq "Override density: $PF_EMULATOR_DENSITY" "$PF_BOOT_EVIDENCE/device.txt" || { log "Display density mismatch: expected $PF_EMULATOR_DENSITY"; exit 1; }
+log "Display profile confirmed: $PF_EMULATOR_SIZE at $PF_EMULATOR_DENSITY dpi"
 device logcat -d -t 1500 > "$PF_BOOT_EVIDENCE/boot-logcat.txt" 2>&1 || true
 device exec-out screencap -p > "$PF_BOOT_EVIDENCE/boot-screen.png" || true
 device logcat -c

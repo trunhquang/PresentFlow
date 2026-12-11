@@ -57,3 +57,6 @@ At d72ae84: APK artifact 16493860745 uploaded and validated by both profiles; re
 
 ### F001-15 — KVM confirmed, AVD discovery
 8288b3d: regression 48729297787 PASS, device run 48729297756 APK artifact 16493173145 verified both profiles, libpulse0 fix PASS, KVM accel-check PASS. Both boot preflights failed before actual emulator start, no AVD enumerated. Use explicit shared AVD home/path, verify generated metadata and collect separate listing logs; exact-head CI pending. No Android integration acceptance yet.
+
+### F001-15 — Android boots, display mismatch
+98dd124: regression 48730875646 PASS; Android 48730875604 APK artifact 16494518516 verified; both KVM and AVD passed; real API 35 Android boot in ~32–34s and reverse ports ready. Final display checks failed because override heights were 1920 rather than requested 2400/2560. Align matrix to confirmed actual 1080x1920/440 and 1600x1920/320, keep strict checks. No APK install or native integration evidence yet; original taller profiles remain unverified.
