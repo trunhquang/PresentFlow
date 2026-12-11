@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'domain/models.dart';
+import 'application/participant.dart';
 import 'infrastructure/api.dart';
 import 'infrastructure/realtime.dart';
 import 'presentation/common.dart';
@@ -35,6 +36,7 @@ class _EntryState extends State<_Entry>{
   final _token=TextEditingController(),_code=TextEditingController(),_name=TextEditingController();
   Identity? _teacher;
   GuestJoin? _guest;
+  TerminalReason? _terminal;
   bool _join=false,_busy=false;
   String _error='';
   @override void initState(){
@@ -56,7 +58,7 @@ class _EntryState extends State<_Entry>{
   void _reset(){
     _teacher?.clear();_guest?.identity.clear();
     _token.clear();_code.clear();_name.clear();
-    setState((){_teacher=null;_guest=null;_error='';_busy=false;});
+    setState((){_teacher=null;_guest=null;_terminal=null;_error='';_busy=false;});
   }
   Future<void> _submit()async{
     final api=_api;
@@ -78,7 +80,13 @@ class _EntryState extends State<_Entry>{
   }
   @override Widget build(BuildContext context){
     if(_teacher!=null)return TeacherHome(api:_api!,identity:_teacher!,logout:_reset);
-    if(_guest!=null)return ParticipantPage(key:ValueKey(_guest!.identity.subjectId),api:_api!,join:_guest!,links:_links!,exit:_reset);
+    if(_guest!=null)return ParticipantPage(key:ValueKey(_guest!.identity.subjectId),api:_api!,join:_guest!,links:_links!,exit:_reset,onTerminal:(reason){
+      _guest?.identity.clear();setState((){_guest=null;_terminal=reason;});
+    });
+    if(_terminal!=null)return Scaffold(appBar:AppBar(title:const Text('PresentFlow')),body:SafeArea(child:boundedScroll([
+      Panel(children:[heading(switch(_terminal!){TerminalReason.ended=>'Phiên học đã kết thúc',TerminalReason.denied=>'Không còn quyền truy cập phiên',TerminalReason.expired=>'Quyền tham gia đã hết hạn',TerminalReason.left=>'Đã rời phiên'}),
+        muted('Nội dung slide và bản nháp chưa lưu đã được loại khỏi giao diện.'),FilledButton(onPressed:_reset,child:const Text('Tham gia phiên khác'))])
+    ])));
     return Scaffold(appBar:AppBar(title:const Text('PresentFlow')),body:SafeArea(child:boundedScroll([
       const Tag('FOCUS CLASSROOM'),
       heading(_join?'Tham gia lớp học':'Không gian giảng dạy'),

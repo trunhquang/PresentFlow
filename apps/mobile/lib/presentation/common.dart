@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../domain/models.dart';
 import '../infrastructure/api.dart';
@@ -67,21 +68,21 @@ class AssetView extends StatefulWidget{
   @override State<AssetView> createState()=>_AssetViewState();
 }
 class _AssetViewState extends State<AssetView>{
-  AssetBytes? _asset;bool _busy=false;String _error='';
+  AssetBytes? _asset;MemoryImage? _image;bool _busy=false;String _error='';
   @override void initState(){super.initState();_get();}
   Future<void> _get()async{
     if(_busy)return;
     setState((){_busy=true;_error='';});
-    try{final a=await widget.load();if(mounted)setState(()=>_asset=a);}
+    try{final a=await widget.load();if(mounted)setState((){_asset=a;if(a.mediaType.startsWith('image/')&&!a.attachment)_image=MemoryImage(a.bytes);});}
     catch(e){if(mounted)setState(()=>_error=message(e));}
     finally{if(mounted)setState(()=>_busy=false);}
   }
-  @override void dispose(){_asset=null;super.dispose();}
+  @override void dispose(){final image=_image;if(image!=null)unawaited(image.evict());_image=null;_asset=null;super.dispose();}
   @override Widget build(BuildContext context){
     final a=_asset,color=widget.dark?Colors.white:pfInk;
     if(a==null)return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       if(_busy)const LinearProgressIndicator() else ...[Text(_error,style:TextStyle(color:color)),TextButton(onPressed:_get,child:const Text('Thử tải lại'))]]);
-    if(a.mediaType.startsWith('image/')&&!a.attachment)return ConstrainedBox(constraints:const BoxConstraints(maxHeight:320),child:Image.memory(a.bytes,fit:BoxFit.contain,semanticLabel:'Tài nguyên ảnh',errorBuilder:(_,error,stack)=>Text('Không thể hiển thị ảnh.',style:TextStyle(color:color))));
+    if(a.mediaType.startsWith('image/')&&!a.attachment)return ConstrainedBox(constraints:const BoxConstraints(maxHeight:320),child:Image(image:_image!,fit:BoxFit.contain,semanticLabel:'Tài nguyên ảnh',errorBuilder:(_,error,stack)=>Text('Không thể hiển thị ảnh.',style:TextStyle(color:color))));
     if(a.mediaType=='text/plain'&&a.bytes.length<=256*1024)return Container(
       constraints:const BoxConstraints(maxHeight:280),padding:const EdgeInsets.all(12),color:widget.dark?const Color(0xFF263C5A):pfCanvas,
       child:SingleChildScrollView(child:SelectableText(utf8.decode(a.bytes),style:TextStyle(color:color))));

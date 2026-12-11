@@ -6,6 +6,10 @@ import '../infrastructure/api.dart';
 import '../application/host.dart';
 import 'common.dart';
 
+class _Invite {
+  final String code;final DateTime expiresAt;
+  _Invite(SessionStart start):code=start.code,expiresAt=start.expiresAt;
+}
 class TeacherHome extends StatefulWidget{
   final PresentFlowApi api;final Identity identity;final VoidCallback logout;
   const TeacherHome({super.key,required this.api,required this.identity,required this.logout});
@@ -18,7 +22,7 @@ class _TeacherHomeState extends State<TeacherHome> with WidgetsBindingObserver{
   bool _busy=false,_rooms=false,_loading=true,_presenting=false;
   String _error='';
   int _epoch=0;
-  final _invites=<String,SessionStart>{};
+  final _invites=<String,_Invite>{};
   @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);_reload();}
   @override void dispose(){WidgetsBinding.instance.removeObserver(this);_epoch++;_name.dispose();_invites.clear();super.dispose();}
   @override void didChangeAppLifecycleState(AppLifecycleState state){
@@ -63,7 +67,7 @@ class _TeacherHomeState extends State<TeacherHome> with WidgetsBindingObserver{
     try{
       final start=await widget.api.start(widget.identity,room,revision);
       if(!mounted)return;
-      _invites[start.snapshot.sessionId]=start;
+      _invites[start.snapshot.sessionId]=_Invite(start);
       setState(()=>_busy=false);
       await _open(start.snapshot.sessionId,title);
     }catch(e){if(mounted)setState(()=>_error='${message(e)} Tải lại danh sách phiên trước khi bắt đầu lại.');}
@@ -72,7 +76,7 @@ class _TeacherHomeState extends State<TeacherHome> with WidgetsBindingObserver{
   Future<void> _open(String id,String title)async{
     if(_presenting)return;
     _presenting=true;
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>HostPage(
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>_HostPage(
       api:widget.api,identity:widget.identity,sessionId:id,title:title,invite:_invites[id])));
     _presenting=false;
     if(mounted){
@@ -121,10 +125,10 @@ class _TeacherHomeState extends State<TeacherHome> with WidgetsBindingObserver{
   Widget _stat(String label,int n)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('$n',style:const TextStyle(fontSize:28,fontWeight:FontWeight.w700,color:pfBlue)),muted(label)]);
 }
 
-class HostPage extends StatefulWidget{
-  final PresentFlowApi api;final Identity identity;final String sessionId,title;final SessionStart? invite;
-  const HostPage({super.key,required this.api,required this.identity,required this.sessionId,required this.title,this.invite});
-  @override State<HostPage> createState()=>_HostPageState();
+class _HostPage extends StatefulWidget{
+  final PresentFlowApi api;final Identity identity;final String sessionId,title;final _Invite? invite;
+  const _HostPage({super.key,required this.api,required this.identity,required this.sessionId,required this.title,this.invite});
+  @override State<_HostPage> createState()=>_HostPageState();
 }
 class _HostPageState extends State<HostPage> with WidgetsBindingObserver{
   late final HostController _host;
