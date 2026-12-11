@@ -141,13 +141,18 @@ void main(){
       await capture(t,'09-notes-saved-phone');
       await scrollTo(t,note,scrollable:find.descendant(of:list,matching:find.byType(Scrollable)).first);
       await t.enterText(note,'Bản nháp giữ lại');api.offline=true;
-      // Force real controller pause/resume via simulated lifecycle state.
-      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);await settle(t);
-      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);await settle(t);
+      // Simulate the legal platform lifecycle path, not a direct paused to
+      // resumed transition. The other writer commits while A is paused.
+      FocusManager.instance.primaryFocus?.unfocus();
+      for(final state in [AppLifecycleState.inactive,AppLifecycleState.hidden,AppLifecycleState.paused]){
+        t.binding.handleAppLifecycleStateChanged(state);await settle(t);
+      }
       api.notes[slideIds[0]]=const Note('Bản máy chủ khác',2);
       api.offline=false;
-      await scrollTo(t,find.text('Đồng bộ lại'),scrollable:find.descendant(of:list,matching:find.byType(Scrollable)).first);
-      await tap(t,find.text('Đồng bộ lại'));await t.pump(const Duration(milliseconds:250));await settle(t);
+      for(final state in [AppLifecycleState.hidden,AppLifecycleState.inactive,AppLifecycleState.resumed]){
+        t.binding.handleAppLifecycleStateChanged(state);await settle(t);
+      }
+      await t.pump(const Duration(milliseconds:250));await settle(t);
       if(find.byKey(const ValueKey('note-conflict-body')).evaluate().isEmpty){
         await t.pump(const Duration(milliseconds:250));await settle(t);
       }
