@@ -45,3 +45,27 @@ PR #13 merged fadbec3; PR CI 48522841724 passed. Native Dart VM typed API, crede
 
 ## F001-14 — Flutter Native UI
 PR #14 merged 61542dc; PR CI 48529328837 green. Native teacher/participant routes and real API bindings, host receipt floor and retry, review/mini, note scheduler and released materials. Widget tests and existing real backend VM regressions pending exact CI. Physical device builds and native storage/export remain open.
+
+## F001-15 — Mobile platform and device acceptance
+PR #15 merged 9c864d9; main CI 48698927029 green. Platform wrappers generated from Flutter 3.50.2, locked integration_test, Android emulator matrix and APK evidence; exact-head device and regression CI pending. Product Vision broadened to all presenters/participants; education remains mandatory case, existing authorization unchanged. iOS source only, no physical-device or native export claim.
+
+### F001-15 recovery gate
+Device run 48700391014 cancelled at boot without artifacts; prior exact-head regression CI 48700390832 passed. Revised independent APK upload, exact-checkout checksum on both profiles, bounded KVM/ADB boot, immediate diagnostic artifacts and strict device screenshot/result gate. New exact-head CI pending; no device acceptance yet.
+
+### F001-15 — confirmed QEMU runtime blocker
+At d72ae84: APK artifact 16493860745 uploaded and validated by both profiles; regressions 48727283232 PASS. Device run 48727283228 failed before emulator boot: missing libpulse.so.0 (127), not an established application/KVM failure. Boot diagnostics preserved. Add libpulse0 dependency and rerun both profiles; no device acceptance yet.
+
+### F001-15 — KVM confirmed, AVD discovery
+8288b3d: regression 48729297787 PASS, device run 48729297756 APK artifact 16493173145 verified both profiles, libpulse0 fix PASS, KVM accel-check PASS. Both boot preflights failed before actual emulator start, no AVD enumerated. Use explicit shared AVD home/path, verify generated metadata and collect separate listing logs; exact-head CI pending. No Android integration acceptance yet.
+
+### F001-15 — Android boots, display mismatch
+98dd124: regression 48730875646 PASS; Android 48730875604 APK artifact 16494518516 verified; both KVM and AVD passed; real API 35 Android boot in ~32–34s and reverse ports ready. Final display checks failed because override heights were 1920 rather than requested 2400/2560. Align matrix to confirmed actual 1080x1920/440 and 1600x1920/320, keep strict checks. No APK install or native integration evidence yet; original taller profiles remain unverified.
+
+### F001-15 — APK installed, native launch timeout
+889d797: regressions 48732056496 PASS; APK 16496035673 verified and installed on both Android profiles after strict boot/display checks passed. am start -W timed out (124), emulator console subsequently refused connection; root cause unconfirmed. Explicit SwiftShader/GLES CI renderer compatibility experiment plus pre-launch/host/emulator logs and strict launch status/resumed activity/screenshot gates; new exact-head CI pending. No integration acceptance.
+
+### F001-15 — standalone APK runs, integration harness blocked
+1d82180: regressions 48734619668 PASS; APK 16495238917 verified; both emulators booted, installed and launched the exact standalone app, with MainActivity/PID and screenshot smoke checks PASS. Device workflow 48734619704 failed at integration fixture HTTP request; flutter_test default HTTP mock warning and 16-minute driver timeout. Eager integration binding initialization before testWidgets, binding identity check, bounded real fixture response validation and drive timeout added. Both actual application integration flows still unaccepted.
+
+### F001-15 — integration starts, presenter retry blocked
+2e40553: all regressions PASS, APK 16498147351 and both smoke tests PASS; integration binding and real fixture HTTP 200 confirmed on both. Device test fails at entitled presenter workspace after unentitled denial. Added input commit/keyboard/button state checks, bounded UI action diagnostics, real companion workspace check and safe CI-only API response status logging; no bypass. Acceptance remains pending.

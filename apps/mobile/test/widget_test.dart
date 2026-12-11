@@ -43,10 +43,10 @@ Future<void> stop(WidgetTester t,FixtureApi api)async{
 }
 Future<void> join(WidgetTester t,FixtureApi api)async{
   await boot(t,api);
-  await tap(t,find.text('Tôi là sinh viên — Tham gia lớp'));
+  await tap(t,find.text('Tôi là người tham gia — Vào phiên'));
   await t.enterText(find.byKey(const ValueKey('join-code')),code);
-  await t.enterText(find.byKey(const ValueKey('display-name')),'Sinh viên A');
-  await tap(t,find.widgetWithText(FilledButton,'Tham gia lớp học'));
+  await t.enterText(find.byKey(const ValueKey('display-name')),'Người tham gia A');
+  await tap(t,find.widgetWithText(FilledButton,'Tham gia phiên'));
   await settle(t);
 }
 Future<void> scrollTo(WidgetTester t,Finder f,{Finder? scrollable})async{
@@ -76,10 +76,10 @@ void main(){
     try{
       await boot(t,api);await capture(t,'01-teacher-login-tablet');
       await t.enterText(find.byKey(const ValueKey('access-token')),'wrong');
-      await tap(t,find.text('Kết nối giảng viên'));expect(find.text('Bạn không có quyền thực hiện thao tác này.'),findsOneWidget);
+      await tap(t,find.text('Kết nối người trình bày'));expect(find.text('Bạn không có quyền thực hiện thao tác này.'),findsOneWidget);
       await t.enterText(find.byKey(const ValueKey('access-token')),'teacher.test.token');
-      await tap(t,find.text('Kết nối giảng viên'));await settle(t);
-      expect(find.text('Không gian giảng dạy'),findsOneWidget);await capture(t,'02-teacher-dashboard-tablet');
+      await tap(t,find.text('Kết nối người trình bày'));await settle(t);
+      expect(find.text('Không gian trình chiếu'),findsOneWidget);await capture(t,'02-teacher-dashboard-tablet');
       await scrollTo(t,find.byKey(const ValueKey('room-name')));
       await t.enterText(find.byKey(const ValueKey('room-name')),'Phòng mới');
       await tap(t,find.text('Tạo phòng'));await settle(t);
@@ -111,13 +111,13 @@ void main(){
   testWidgets('Native join, independent review, pinned mini, keyboard collapse, notes conflict, material empty and terminal cleanup',(t)async{
     await setupPhone(t);final api=FixtureApi();
     try{
-      await boot(t,api);await tap(t,find.text('Tôi là sinh viên — Tham gia lớp'));
+      await boot(t,api);await tap(t,find.text('Tôi là người tham gia — Vào phiên'));
       await capture(t,'06-join-phone');
       await t.enterText(find.byKey(const ValueKey('join-code')),'AAAAAAAAAAAA');
-      await t.enterText(find.byKey(const ValueKey('display-name')),'Sinh viên A');
-      await tap(t,find.widgetWithText(FilledButton,'Tham gia lớp học'));expect(find.text('Mã không hợp lệ, hết hạn hoặc phiên đã kết thúc.'),findsOneWidget);
+      await t.enterText(find.byKey(const ValueKey('display-name')),'Người tham gia A');
+      await tap(t,find.widgetWithText(FilledButton,'Tham gia phiên'));expect(find.text('Mã không hợp lệ, hết hạn hoặc phiên đã kết thúc.'),findsOneWidget);
       await t.enterText(find.byKey(const ValueKey('join-code')),code);
-      await tap(t,find.widgetWithText(FilledButton,'Tham gia lớp học'));await settle(t);
+      await tap(t,find.widgetWithText(FilledButton,'Tham gia phiên'));await settle(t);
       expect(find.text('Follow Live'),findsOneWidget);await capture(t,'07-follow-phone');
       await scrollTo(t,find.byKey(const ValueKey('released-1')));await tap(t,find.byKey(const ValueKey('released-1')));
       api.advance(3);await settle(t);
@@ -169,10 +169,10 @@ void main(){
       await scrollTo(t,find.text('Tài liệu'),scrollable:find.descendant(of:list,matching:find.byType(Scrollable)).first);await tap(t,find.text('Tài liệu'));await settle(t);
       await scrollTo(t,find.text('Slide này chưa có tài liệu đính kèm.'),scrollable:find.descendant(of:list,matching:find.byType(Scrollable)).first);
       expect(find.text('Slide này chưa có tài liệu đính kèm.'),findsOneWidget);await capture(t,'12-material-empty');
-      await tap(t,find.text('Go Live — Về bài giảng'));await settle(t);
+      await tap(t,find.text('Go Live — Về bài trình chiếu'));await settle(t);
       expect(find.text('Follow Live'),findsOneWidget);expect(find.byKey(const ValueKey('pinned-mini')),findsNothing);
       api.finish();await settle(t);await settle(t);
-      expect(find.text('Phiên học đã kết thúc'),findsOneWidget);expect(find.byKey(const ValueKey('note-input')),findsNothing);
+      expect(find.text('Phiên trình chiếu đã kết thúc'),findsOneWidget);expect(find.byKey(const ValueKey('note-input')),findsNothing);
       await capture(t,'13-participant-ended');expect(t.takeException(),isNull);
     }finally{await stop(t,api);}
   });

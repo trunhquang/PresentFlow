@@ -48,7 +48,7 @@ async function seed(owner,name,title,approved=true,existingRoom,notesFixture=fal
     await db.query('INSERT INTO deck_revisions(id,deck_id,room_id,revision) VALUES($1,$2,$3,1)',[revision,deck,room]);
     for(const n of [1,2,3,7]){
       const id=randomUUID();slides.push(id);
-      await db.query('INSERT INTO slides(id,revision_id,ordinal,title,body,speaker_notes) VALUES($1,$2,$3,$4,$5,$6)',[id,revision,n,'Slide '+n+' — Kiến trúc phần mềm','Nội dung kiểm thử '+n,'PRIVATE_NOTES_'+n]);
+      await db.query('INSERT INTO slides(id,revision_id,ordinal,title,body,speaker_notes) VALUES($1,$2,$3,$4,$5,$6)',[id,revision,n,'Slide '+n+' — '+(notesFixture&&process.env.PF_MOBILE_WORKSHOP==='true'?'Product Roadmap':'Kiến trúc phần mềm'),'Nội dung kiểm thử '+n,'PRIVATE_NOTES_'+n]);
     }
     if(approved){
       for(const [index,slide] of slides.entries()){
@@ -73,8 +73,25 @@ async function seed(owner,name,title,approved=true,existingRoom,notesFixture=fal
 const deck=await seed(host.id,'Lớp SE01','TicketBox — Giữ ghế');
 await seed(host.id,'','DRAFT_NOT_VISIBLE',false,deck.room);
 const other=await seed(foreign.id,'FOREIGN_ROOM','FOREIGN_DECK');
-const notesDeck=await seed(host.id,'Notes Lab','Ghi chú & tài liệu',true,undefined,true);
+const mobileWorkshop=process.env.PF_MOBILE_WORKSHOP==='true';
+const notesDeck=await seed(host.id,mobileWorkshop?'Workshop sản phẩm':'Notes Lab',mobileWorkshop?'Product Roadmap Workshop':'Ghi chú & tài liệu',true,undefined,true);
 const {app}=buildServer({pool,auth,joinKey:randomBytes(32),enableRoomSessions:true,enableSlideAssets:true,assetStore:await FileAssetStore.open(root),enableRealtime:true,enablePrivateNotes:true});
+// CI-only response tracing: route labels, status and entitlement boolean.
+// Never log token, user ID, response body, notes, join code or headers.
+if(mobileWorkshop)app.addHook('onSend',async(request,reply,payload)=>{
+  const route=request.routeOptions.url;
+  if(request.method==='GET'&&route==='/v1/auth/me'){
+    let entitlement='unknown';
+    try{
+      const identity=JSON.parse(typeof payload==='string'?payload:Buffer.isBuffer(payload)?payload.toString('utf8'):'null');
+      if(identity?.kind==='user'&&typeof identity.teacherEntitled==='boolean')entitlement=identity.teacherEntitled?'yes':'no';
+    }catch{}
+    console.log('PF_DEVICE_HTTP auth.me status='+reply.statusCode+' presenterEntitled='+entitlement);
+  }else if(request.method==='GET'&&route==='/v1/teacher/workspace'){
+    console.log('PF_DEVICE_HTTP presenter.workspace status='+reply.statusCode);
+  }
+  return payload;
+});
 const origin=await app.listen({host:'127.0.0.1',port:3101});
 await writeFile(fixture,JSON.stringify({host:host.token,foreign:foreign.token,unentitled:unentitled.token,deck,other,notesDeck,origin}),{mode:0o600});
 console.log('Presenter CI fixture ready');

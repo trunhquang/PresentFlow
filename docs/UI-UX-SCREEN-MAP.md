@@ -3,7 +3,7 @@ Status: design review. All 18 routes are represented by SVG wireframes, web HTML
 
 | ID | Route | Web / Flutter | Requirements | Essential behavior and states |
 |---|---|---|---|---|
-| S01 | login | Teacher / Student entry | R09,R22 | Demo login; join without privileged controls |
+| S01 | login | Presenter / Participant entry | R09,R22 | Demo login; join without privileged controls |
 | S02 | dashboard | Workspace home | R09 | Deck list, active rooms, create and resume |
 | S03 | rooms | Multi-room | R09 | Create/select, empty name, isolated room state |
 | S04 | create | Source selection | R01–R05,R08 | Paste, topic/audience/count, PPTX; import warning; AI draft sample |
@@ -18,7 +18,7 @@ Status: design review. All 18 routes are represented by SVG wireframes, web HTML
 | S13 | materials | Released resources | R15,R25 | Released list, private note; future assets not shown |
 | S14 | quiz | Participant activity | R06,R16,R18–R20,R25 | Ready/open/submitted/closed/published; choice; no duplicate; live mini |
 | S15 | questions | Interaction | R16,R17 | Private question, hand toggle, ping, reactions, published question list |
-| S16 | feedback | Teacher feedback | R17–R21 | Private counts, moderation, open/close/publish, retest |
+| S16 | feedback | Presenter feedback | R17–R21 | Private counts, moderation, open/close/publish, retest |
 | S17 | reports | Session summary | R19,R21 | Aggregate current run only in prototype; history in production |
 | S18 | settings | Connection/identity demo | R09,R22,R24 | Offline/reconnect demo, actor selection, reset confirmation |
 
@@ -26,7 +26,7 @@ R24 is the combined demo flow across S04–S16 and not a single route; real lapt
 
 ## Responsive patterns
 - Web >= 1150: sidebar, main stage and right inspector; smaller desktop collapses inspector below; <800: one-column stack and screen selector.
-- Flutter: Material 3 scaffold, scrollable native cards, drawers for review catalog, bottom navigation for quick student actions. Stage 16:9, constrained width on tablet. Teacher controls appear as stacked sections on phone. Actual UX validation required for long translations and text scaling.
+- Flutter: Material 3 scaffold, scrollable native cards, drawers for review catalog, bottom navigation for quick participant actions. Stage 16:9, constrained width on tablet. Presenter controls appear as stacked sections on phone. Actual UX validation required for long translations and text scaling.
 - Live mini-stage must remain visible or easy to return to without hiding primary task controls; web keeps a collapsible sticky panel on desktop and narrow widths; Flutter pins a collapsible preview above the scrolling content and hides its thumbnail when the keyboard opens. Verify on real small devices; floating PiP remains a design follow-up.
 - Real role-based menus in production; prototype route catalog intentionally exposes all roles for review.
 
@@ -44,7 +44,7 @@ R24 is the combined demo flow across S04–S16 and not a single route; real lapt
 | Report | empty/active/complete | synthetic current-run aggregate only |
 
 ## Review checklist (not yet signed off)
-- [ ] Teacher and learner walkthrough on web and Flutter
+- [ ] Presenter and participant walkthrough on web and Flutter
 - [ ] 18 routes screenshots and overflow review, 375/390/768/1024/1440
 - [ ] Keyboard/screen reader and text scaling; contrast and touch size
 - [ ] Mini-stage, skip/revisit and return to live on real devices
@@ -53,3 +53,5 @@ R24 is the combined demo flow across S04–S16 and not a single route; real lapt
 - [ ] Spec Kit clarify → plan → tasks → implement for each feature after design approval
 
 No claim of production readiness. Actual mobile package/APK/IPA and real multi-device demonstration are downstream.
+
+Product scope update 2026-12-11: the historical 18-screen education prototype is a retained acceptance case. Production navigation, role labels and copy follow the general-purpose vocabulary in docs/PRODUCT-VISION.md; no screen ID or R-ID changes. Validate an education case and a non-education presentation case.

@@ -1,0 +1,278 @@
+// Device-side integration: runs the actual production entrypoint using real
+// Fastify/PostgreSQL/Socket.IO. Test identities are retrieved only from a
+// disposable loopback CI service. Never compile credentials into the APK.
+import 'dart:convert';
+import 'dart:io';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:presentflow_mobile/main.dart' as app;
+import 'package:presentflow_mobile/domain/models.dart';
+import 'package:presentflow_mobile/infrastructure/api.dart';
+import 'support/controlled_input.dart';
+
+const origin=String.fromEnvironment('PF_API_ORIGIN');
+const handoff=String.fromEnvironment('PF_NATIVE_TEST_ORIGIN');
+late final IntegrationTestWidgetsFlutterBinding binding;
+Future<Map<String,dynamic>> fixture()async{
+  if(origin!='http://127.0.0.1:3101'||handoff!='http://127.0.0.1:3102')throw StateError('CI loopback required');
+  final http=HttpClient()..connectionTimeout=const Duration(seconds:8)..findProxy=((_)=>'DIRECT');
+  try{
+    final request=await http.getUrl(Uri.parse('$handoff/fixture')).timeout(const Duration(seconds:10));
+    request.followRedirects=false;
+    final res=await request.close().timeout(const Duration(seconds:10));
+    if(res.statusCode!=200)throw StateError('Fixture unavailable: HTTP ${res.statusCode}');
+    if(res.headers.value('x-presentflow-fixture')!='device-ci-v1')throw StateError('Fixture response not from CI handoff');
+    final data=jsonDecode(await utf8.decoder.bind(res).join().timeout(const Duration(seconds:10))) as Map<String,dynamic>;
+    print('PF_DEVICE_FIXTURE: HTTP 200 from disposable loopback handoff');
+    return data;
+  }finally{http.close(force:true);}
+}
+Future<void> waitFor(WidgetTester t,bool Function() condition,String label,{int seconds=20})async{
+  final stop=DateTime.now().add(Duration(seconds:seconds));
+  while(true){
+    await t.pump(const Duration(milliseconds:100));
+    if(condition())return;
+    if(DateTime.now().isAfter(stop))fail('Timeout: $label');
+    await Future<void>.delayed(const Duration(milliseconds:100));
+  }
+}
+Future<void> seen(WidgetTester t,Finder finder,String label)=>waitFor(t,()=>finder.evaluate().isNotEmpty,label);
+Finder key(String value)=>find.byKey(ValueKey(value));
+bool actionable(WidgetTester t,Finder finder){
+  if(finder.hitTestable().evaluate().isEmpty)return false;
+  final w=t.widget(finder.hitTestable().first);
+  if(w is ButtonStyleButton)return w.onPressed!=null;
+  if(w is IconButton)return w.onPressed!=null;
+  return true;
+}
+Future<void> tap(WidgetTester t,Finder finder,String label)async{
+  // A live Android keyboard can move the button while a gesture is in flight.
+  // Dismiss focus and settle the viewport before sending an actual tap.
+  FocusManager.instance.primaryFocus?.unfocus();
+  await t.pump(const Duration(milliseconds:400));
+  await seen(t,finder,label);
+  await t.ensureVisible(finder.first);
+  await t.pump(const Duration(milliseconds:300));
+  await waitFor(t,()=>actionable(t,finder),'enabled and visible $label');
+  await t.tap(finder.hitTestable().first);
+  await t.pump(const Duration(milliseconds:300));
+  print('PF_DEVICE_ACTION: $label');
+}
+Future<void> enter(WidgetTester t,String field,String value)async{
+  await controlledEnter(t,key(field),value,field);
+  print('PF_DEVICE_INPUT: $field committed');
+}
+Future<void> shot(WidgetTester t,String name)async{
+  FocusManager.instance.primaryFocus?.unfocus();
+  await t.pump(const Duration(milliseconds:400));
+  await binding.takeScreenshot(name);
+}
+Future<void> login(WidgetTester t,String token)async{
+  await enter(t,'access-token',token);
+  await tap(t,find.widgetWithText(FilledButton,'Kết nối người trình bày'),'connect presenter');
+  final workspace=find.text('Tải lại danh sách');
+  try{
+    await seen(t,workspace,'presenter workspace');
+  }catch(_){
+    // Report only known, non-secret UI states. Avoid widget-tree dumps
+    // or credential values in CI logs.
+    final entry=find.byKey(const ValueKey('access-token')).evaluate().isNotEmpty;
+    final denied=find.text('Bạn không có quyền thực hiện thao tác này.').evaluate().isNotEmpty;
+    final unauthorized=find.text('Phiên xác thực không hợp lệ hoặc đã hết hạn.').evaluate().isNotEmpty;
+    final unavailable=find.text('Không thể hoàn tất yêu cầu. Kiểm tra kết nối và thử lại.').evaluate().isNotEmpty;
+    final busy=find.byType(LinearProgressIndicator).evaluate().isNotEmpty;
+    print('PF_DEVICE_LOGIN_STATE: entry=$entry denied=$denied unauthorized=$unauthorized unavailable=$unavailable busy=$busy');
+    rethrow;
+  }
+  print('PF_DEVICE_CHECK: presenter workspace opened');
+}
+Future<void> join(WidgetTester t,String code,String name)async{
+  await seen(t,key('join-code'),'join form');await enter(t,'join-code',code);await enter(t,'display-name',name);
+  await tap(t,find.widgetWithText(FilledButton,'Tham gia phiên'),'join session');
+  await seen(t,find.text('Đã kết nối realtime'),'real Socket.IO ready');
+}
+Future<void> selectRelease(WidgetTester t,int ordinal)=>tap(t,key('released-$ordinal'),'release $ordinal');
+Future<String> invite(WidgetTester t)async{
+  await tap(t,find.text('Mời tham gia'),'invite');
+  await seen(t,key('host-join-code'),'join code');
+  final code=t.widget<SelectableText>(key('host-join-code')).data!;
+  expect(RegExp(r'^[A-HJ-NP-Z2-9]{12}$').hasMatch(code),true);
+  await tap(t,find.text('Mời tham gia'),'close invite');
+  return code;
+}
+Future<void> hostBackAndLogout(WidgetTester t)async{
+  await tap(t,find.byTooltip('Quay lại phòng'),'back to workspace');
+  await seen(t,find.byTooltip('Đăng xuất'),'logout available');
+  await tap(t,find.byTooltip('Đăng xuất'),'logout');
+  await tap(t,find.text('Tôi là người tham gia — Vào phiên'),'switch participant');
+}
+Future<void> openRoomAndStart(WidgetTester t,Map<String,dynamic> deck)async{
+  await tap(t,key('room-${deck['room']}'),'room');
+  await tap(t,key('revision-${deck['revision']}'),'approved presentation');
+  await tap(t,find.text('Bắt đầu trình chiếu'),'start session');
+  await seen(t,find.text('Đang trình chiếu'),'presenter loaded');
+}
+Future<String> activeSession(PresentFlowApi api,Identity host,Map<String,dynamic> deck)async{
+  final w=await api.workspace(host);
+  return w.sessions.singleWhere((s)=>s.roomId==deck['room']).id;
+}
+void main(){
+  // Dart top-level variables are lazy: initialize eagerly BEFORE testWidgets
+  // can install the default widget binding and its HTTP mock.
+  binding=IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  print('PF_DEVICE_BINDING: IntegrationTestWidgetsFlutterBinding initialized');
+  testWidgets('Android native education and product workshop end-to-end with real backend',(t)async{
+    expect(TestWidgetsFlutterBinding.instance,same(binding));
+    final data=await fixture();
+    final deck=data['deck'] as Map<String,dynamic>,workshop=data['notesDeck'] as Map<String,dynamic>;
+    final slides=List<String>.from(deck['slides'] as List);
+    final workshopSlides=List<String>.from(workshop['slides'] as List);
+    final api=PresentFlowApi(origin,allowDevelopmentHttp:true);
+    final host=await api.authenticateTeacher(data['host'] as String);
+    Identity? other;
+    var surfaceReady=false;
+    // E2E uses one deterministic input transport; native IME is tested independently.
+    binding.testTextInput.register();
+    try{
+      final w=await api.workspace(host);
+      expect(w.rooms.any((r)=>r.id==deck['room']),true);
+      expect(w.rooms.any((r)=>r.id==workshop['room']),true);
+      print('PF_DEVICE_CHECK: authenticated companion workspace contains both seeded rooms');
+      app.main();await t.pump();
+      await binding.convertFlutterSurfaceToImage();surfaceReady=true;await t.pump();
+      await seen(t,find.text('Không gian trình chiếu'),'entry');
+      await shot(t,'01-native-entry');
+      await enter(t,'access-token',data['unentitled'] as String);
+      await tap(t,find.widgetWithText(FilledButton,'Kết nối người trình bày'),'denied presenter');
+      await seen(t,find.text('Bạn không có quyền thực hiện thao tác này.'),'denied message');
+      print('PF_DEVICE_CHECK: unentitled presenter denied');
+      await shot(t,'diagnostic-denied-presenter');
+      await login(t,data['host'] as String);
+      await seen(t,find.text('Lớp SE01'),'education room');
+      await shot(t,'02-native-workspace');
+      await openRoomAndStart(t,deck);
+      final id=await activeSession(api,host,deck);
+      final code=await invite(t);
+      await seen(t,key('speaker-notes'),'private presenter notes');
+      expect(find.text('PRIVATE_NOTES_1'),findsOneWidget);
+      await shot(t,'03-education-presenter');
+      await tap(t,find.text('Tiếp ›'),'next slide');
+      await seen(t,find.text('Sequence 1'),'next committed');
+      await tap(t,key('jump-${slides[3]}'),'jump slide seven');
+      await seen(t,find.text('Sequence 2'),'jump committed');
+      final after=await api.snapshot(host,id);
+      expect(after.released.map((s)=>s.ordinal),[1,2,7]);
+      await hostBackAndLogout(t);
+      await enter(t,'join-code','AAAAAAAAAAAA');await enter(t,'display-name','Education attendee');
+      await tap(t,find.widgetWithText(FilledButton,'Tham gia phiên'),'invalid code');
+      await seen(t,find.text('Mã không hợp lệ, hết hạn hoặc phiên đã kết thúc.'),'invalid code denied');
+      await join(t,code,'Education attendee');
+      await seen(t,key('participant-stage-${slides[3]}'),'late join slide seven');
+      expect(key('released-3'),findsNothing);
+      expect(find.textContaining('PRIVATE_NOTES'),findsNothing);
+      await shot(t,'04-education-late-join');
+      await selectRelease(t,1);
+      await seen(t,key('participant-stage-${slides[0]}'),'review slide one');
+      await seen(t,find.text('Mini Live · Slide 7'),'mini slide seven');
+      await api.move(host,id,HostCommand.move(2,Move.jump,target:slides[1]));
+      await seen(t,find.text('Mini Live · Slide 2'),'real realtime update');
+      expect(key('participant-stage-${slides[0]}'),findsOneWidget);
+      await shot(t,'05-independent-review');
+      await tap(t,find.text('Ghi chú'),'notes tab');
+      await seen(t,key('note-input'),'note loaded');
+      await enter(t,'note-input','Education private note');
+      await waitFor(t,()=>find.text('Version 1').evaluate().isNotEmpty&&find.text('Đã lưu').evaluate().isNotEmpty,'server acknowledged autosave');
+      await shot(t,'06-education-note-saved');
+      await tap(t,find.text('Go Live — Về bài trình chiếu'),'go live');
+      await seen(t,key('participant-stage-${slides[1]}'),'follow slide two');
+      await api.end(host,id,HostCommand.end(3));
+      await seen(t,find.text('Phiên trình chiếu đã kết thúc'),'education ended');
+      expect(key('note-input'),findsNothing);expect(key('pinned-mini'),findsNothing);
+      await tap(t,find.text('Tham gia phiên khác'),'return to join');
+      await tap(t,find.text('Tôi là người trình bày'),'switch presenter');
+      await login(t,data['host'] as String);
+      await seen(t,find.text('Workshop sản phẩm'),'non-education workshop room');
+      await openRoomAndStart(t,workshop);
+      final wid=await activeSession(api,host,workshop);
+      final wcode=await invite(t);
+      await shot(t,'07-workshop-presenter');
+      // FIX-08/10: exercise the actual presenter ExpansionTile against the
+      // workshop's two real server resources, independent of UUID ordering.
+      final workshopPresenter=await api.presenter(host,wid);
+      expect(workshopPresenter.current.assets.length,2);
+      final expandedId=workshopPresenter.current.assets.last;
+      final extra=key('host-material-$expandedId');
+      final header=find.descendant(of:extra,matching:find.byType(ListTile));
+      final resource=find.descendant(of:extra,matching:key(expandedId));
+      final isText=(workshop['attachments'] as List).first==expandedId;
+      final loaded=isText
+        ?find.descendant(of:resource,matching:find.textContaining('<script>không thực thi</script>'))
+        :find.descendant(of:resource,matching:find.byType(Image));
+      expect(resource,findsNothing);
+      expect(t.takeException(),isNull);
+      await tap(t,header,'expand presenter resource');
+      await seen(t,loaded,'authorized presenter resource bytes');
+      await t.ensureVisible(resource);await t.pump(const Duration(milliseconds:400));
+      expect(find.descendant(of:resource,matching:find.text('Không thể hiển thị ảnh.')),findsNothing);
+      expect(t.takeException(),isNull);
+      await shot(t,'diagnostic-workshop-resource-open');
+      await tap(t,header,'collapse presenter resource');
+      await waitFor(t,()=>resource.evaluate().isEmpty,'collapsed resource hidden');
+      await t.ensureVisible(header);await t.pump(const Duration(milliseconds:300));
+      expect(t.takeException(),isNull);
+      await shot(t,'diagnostic-workshop-resource-closed');
+      await tap(t,header,'reopen presenter resource');
+      await seen(t,loaded,'authorized presenter resource reopened');
+      await tap(t,header,'close reopened presenter resource');
+      await waitFor(t,()=>resource.evaluate().isEmpty,'reclosed resource hidden');
+      expect(t.takeException(),isNull);
+      print('PF_DEVICE_CHECK: presenter resources expanded collapsed and reopened');
+      await hostBackAndLogout(t);
+      await join(t,wcode,'Workshop attendee');
+      await seen(t,key('participant-stage-${workshopSlides[0]}'),'workshop live');
+      expect(find.textContaining('Product Roadmap'),findsWidgets);
+      await tap(t,find.text('Tài liệu'),'materials tab');
+      await seen(t,find.text('2 tài nguyên'),'released material list');
+      // API ordering is by UUID; inspect both authorized resources without
+      // assuming which is the text attachment.
+      var foundText=false;
+      for(var n=1;n<=2;n++){
+        await tap(t,key('material-$n'),'material $n');
+        await waitFor(t,()=>find.textContaining('<script>không thực thi</script>').evaluate().isNotEmpty||
+          find.byType(Image).evaluate().isNotEmpty,'material bytes');
+        if(find.textContaining('<script>không thực thi</script>').evaluate().isNotEmpty){
+          foundText=true;await shot(t,'08-workshop-released-text');
+        }
+      }
+      expect(foundText,true);
+      await tap(t,find.text('Ghi chú'),'workshop notes');
+      await seen(t,key('note-input'),'workshop note loaded');
+      await enter(t,'note-input','Workshop feedback draft');
+      await waitFor(t,()=>find.text('Version 1').evaluate().isNotEmpty&&find.text('Đã lưu').evaluate().isNotEmpty,'workshop note stored');
+      final guest=await api.join(wcode,'Second independent attendee');other=guest.identity;
+      expect((await api.note(other,wid,workshopSlides[0])).body,'');
+      await expectLater(api.slide(other,wid,workshopSlides[2]),throwsA(isA<ApiFailure>().having((e)=>e.status,'locked',404)));
+      await api.move(host,wid,HostCommand.move(0,Move.jump,target:workshopSlides[3]));
+      await seen(t,find.text('Mini Live · Slide 7'),'workshop mini realtime');
+      expect(t.widget<TextField>(key('note-input')).controller!.text,'Workshop feedback draft');
+      await shot(t,'09-workshop-private-review');
+      await api.end(host,wid,HostCommand.end(1));
+      await seen(t,find.text('Phiên trình chiếu đã kết thúc'),'workshop ended');
+      expect(key('note-input'),findsNothing);expect(key('pinned-mini'),findsNothing);
+      await shot(t,'10-workshop-ended');
+      expect(t.takeException(),isNull);
+      print('PF_DEVICE_PASS: education and product workshop real native UI, auth, release, realtime, notes, materials, terminal');
+    }catch(_){
+      if(surfaceReady){
+        try{await shot(t,'diagnostic-failure-state');}catch(_){print('PF_DEVICE_DIAGNOSTIC: failure screenshot unavailable');}
+      }
+      rethrow;
+    }finally{
+      other?.clear();host.clear();api.close();
+      await clearInputFocus(t);
+      await t.pumpWidget(const SizedBox.shrink());await t.pump();
+      binding.testTextInput.unregister();
+    }
+  },timeout:const Timeout(Duration(minutes:5)));
+}

@@ -44,7 +44,7 @@ class _EntryState extends State<_Entry>{
     if(widget.api!=null&&widget.links!=null){_api=widget.api;_links=widget.links;return;}
     const origin=String.fromEnvironment('PF_API_ORIGIN');
     const socket=String.fromEnvironment('PF_SOCKET_ORIGIN');
-    const dev=bool.fromEnvironment('PF_ALLOW_DEV_HTTP');
+    const dev=!bool.fromEnvironment('dart.vm.product')&&bool.fromEnvironment('PF_ALLOW_DEV_HTTP');
     if(origin.isEmpty)return;
     try{
       _api=PresentFlowApi(origin,allowDevelopmentHttp:dev);
@@ -84,13 +84,13 @@ class _EntryState extends State<_Entry>{
       _guest?.identity.clear();setState((){_guest=null;_terminal=reason;});
     });
     if(_terminal!=null)return Scaffold(appBar:AppBar(title:const Text('PresentFlow')),body:SafeArea(child:boundedScroll([
-      Panel(children:[heading(switch(_terminal!){TerminalReason.ended=>'Phiên học đã kết thúc',TerminalReason.denied=>'Không còn quyền truy cập phiên',TerminalReason.expired=>'Quyền tham gia đã hết hạn',TerminalReason.left=>'Đã rời phiên'}),
+      Panel(children:[heading(switch(_terminal!){TerminalReason.ended=>'Phiên trình chiếu đã kết thúc',TerminalReason.denied=>'Không còn quyền truy cập phiên',TerminalReason.expired=>'Quyền tham gia đã hết hạn',TerminalReason.left=>'Đã rời phiên'}),
         muted('Nội dung slide và bản nháp chưa lưu đã được loại khỏi giao diện.'),FilledButton(onPressed:_reset,child:const Text('Tham gia phiên khác'))])
     ])));
     return Scaffold(appBar:AppBar(title:const Text('PresentFlow')),body:SafeArea(child:boundedScroll([
-      const Tag('FOCUS CLASSROOM'),
-      heading(_join?'Tham gia lớp học':'Không gian giảng dạy'),
-      muted(_join?'Nhập mã do giảng viên cung cấp. Bạn sẽ vào đúng slide hiện tại.':'Kết nối tài khoản giảng viên đã được cấp quyền.'),
+      const Tag('FOCUS PRESENTATION'),
+      heading(_join?'Tham gia phiên':'Không gian trình chiếu'),
+      muted(_join?'Nhập mã do người trình bày cung cấp. Bạn sẽ vào đúng slide hiện tại.':'Kết nối tài khoản người trình bày đã được cấp quyền.'),
       if(_api==null||_links==null)Panel(children:[heading('Chưa cấu hình máy chủ'),const Text('Cần cấu hình PF_API_ORIGIN khi build ứng dụng.',key:ValueKey('session-unavailable')),muted('Không sử dụng dữ liệu mô phỏng hoặc tạo phiên giả.')])
       else Panel(children:[
         if(_join)...[
@@ -100,10 +100,10 @@ class _EntryState extends State<_Entry>{
           TextField(key:const ValueKey('access-token'),controller:_token,enabled:!_busy,obscureText:true,autocorrect:false,enableSuggestions:false,decoration:const InputDecoration(labelText:'Access token OIDC')),
           muted('Kết nối tạm thời bằng token OIDC thật. Đăng nhập qua nhà cung cấp danh tính sẽ được tích hợp sau.')],
         if(_busy)const LinearProgressIndicator(),
-        FilledButton(onPressed:_busy?null:_submit,child:Text(_join?'Tham gia lớp học':'Kết nối giảng viên')),
+        FilledButton(onPressed:_busy?null:_submit,child:Text(_join?'Tham gia phiên':'Kết nối người trình bày')),
         if(_error.isNotEmpty)notice(_error,error:true),
         muted('Thông tin xác thực chỉ giữ trong bộ nhớ. Thoát hoặc khởi động lại cần xác thực lại.')]),
-      OutlinedButton(onPressed:_busy?null:(){_token.clear();_code.clear();_name.clear();setState((){_join=!_join;_error='';});},child:Text(_join?'Tôi là giảng viên':'Tôi là sinh viên — Tham gia lớp')),
+      OutlinedButton(onPressed:_busy?null:(){_token.clear();_code.clear();_name.clear();setState((){_join=!_join;_error='';});},child:Text(_join?'Tôi là người trình bày':'Tôi là người tham gia — Vào phiên')),
     ])));
   }
 }

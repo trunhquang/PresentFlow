@@ -1,12 +1,13 @@
 # PresentFlow
 
-AI-assisted interactive classroom presentation platform. **Design review — web and Flutter UI prototypes; no production backend.**
+AI-assisted interactive presentation platform for individuals, teams and organizations. Education is one use case, alongside meetings, conferences, training, workshops and product demos. **Feature 001 implementation in progress; Web and native Flutter share a real backend. No production deployment or full MVP acceptance claim.**
 
 ## Start here
+- [Product Vision and Role Vocabulary](docs/PRODUCT-VISION.md)
 - [PRD / R01–R25](docs/PRD.md)
 - [Research & benchmark](docs/RESEARCH.md)
 - [Architecture](docs/ARCHITECTURE.md)
-- [Focus Classroom design system](DESIGN.md)
+- [Focus Presentation design system](DESIGN.md)
 - [Spec Kit workflow](docs/SPEC-KIT-WORKFLOW.md)
 - [QA and demo](docs/QA.md)
 - [Constitution](.specify/memory/constitution.md)
@@ -16,4 +17,4 @@ AI-assisted interactive classroom presentation platform. **Design review — web
 - [18-screen inventory and UX acceptance](docs/UI-UX-SCREEN-MAP.md)
 - [Web mockups (SVG)](prototype/mockups/web-atlas.svg) · [Flutter mockups (SVG)](prototype/mockups/flutter-atlas.svg)
 
-MVP covers AI drafting and approval, three screens, server-gated slides, independent review workspace, quiz and feedback. Public repository: never commit secrets or private student information.
+MVP covers AI drafting and approval, three screens, server-gated slides, independent review workspace, quiz and feedback. Public repository: never commit secrets or private participant information.

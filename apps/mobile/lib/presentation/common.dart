@@ -14,9 +14,9 @@ String codeMessage(String code)=>switch(code){
   'JOIN_RATE_LIMITED'=>'Quá nhiều lượt tham gia. Thử lại sau một phút.',
   'STALE_SEQUENCE'=>'Phiên đã thay đổi. Kiểm tra trạng thái mới trước khi gửi lệnh.',
   'COMMAND_UNCONFIRMED'=>'Chưa xác nhận được lệnh. Thử lại đúng lệnh này.',
-  'SESSION_ENDED'=>'Phiên học đã kết thúc.',
+  'SESSION_ENDED'=>'Phiên trình chiếu đã kết thúc.',
   'NOTE_VERSION_EXHAUSTED'=>'Ghi chú đã đạt giới hạn phiên bản.',
-  'SLIDE_BOUNDARY'=>'Đã tới giới hạn bài giảng.',
+  'SLIDE_BOUNDARY'=>'Đã tới giới hạn bài trình chiếu.',
   'SLIDE_ALREADY_CURRENT'=>'Slide này đang được trình chiếu.',
   'COMMAND_CONFLICT'=>'Mã lệnh không khớp. Hãy đồng bộ lại.',
   _=>'Không thể hoàn tất yêu cầu. Kiểm tra kết nối và thử lại.'
@@ -24,9 +24,15 @@ String codeMessage(String code)=>switch(code){
 class Panel extends StatelessWidget {
   final List<Widget> children;
   const Panel({super.key,required this.children});
-  @override Widget build(BuildContext context)=>Container(
-    padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:Colors.white,border:Border.all(color:pfBorder),borderRadius:BorderRadius.circular(12)),
-    child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(var i=0;i<children.length;i++)...[if(i>0)const SizedBox(height:12),children[i]]]));
+  // Paint the surface and interactive ink on the same Material. An opaque
+  // DecoratedBox between ListTile and its Material hides ink and triggers a
+  // Flutter debug assertion. Keep the existing border, radius and inset.
+  @override Widget build(BuildContext context)=>Material(
+    color:Colors.white,
+    shape:RoundedRectangleBorder(side:const BorderSide(color:pfBorder),borderRadius:BorderRadius.circular(12)),
+    clipBehavior:Clip.antiAlias,
+    child:Padding(padding:const EdgeInsets.all(17),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(var i=0;i<children.length;i++)...[if(i>0)const SizedBox(height:12),children[i]]])));
 }
 class Tag extends StatelessWidget{
   final String label;final Color color;

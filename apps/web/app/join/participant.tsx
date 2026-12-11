@@ -8,7 +8,7 @@ import {useNotes} from './use-notes';
 import {NoteEditor} from './note-editor';
 import {Materials} from './materials';
 
-function Brand(){return <div className="brand"><span className="mark" aria-hidden="true">PF</span><div><strong>PresentFlow</strong><small>FOCUS CLASSROOM</small></div></div>;}
+function Brand(){return <div className="brand"><span className="mark" aria-hidden="true">PF</span><div><strong>PresentFlow</strong><small>FOCUS PRESENTATION</small></div></div>;}
 export default function ParticipantApp({socketOrigin}:{socketOrigin:string}){
   const [join,setJoin]=useState<JoinResult|null>(null);
   const [terminal,setTerminal]=useState<Terminal|null>(null);
@@ -34,25 +34,25 @@ export default function ParticipantApp({socketOrigin}:{socketOrigin:string}){
   }
   if(join)return <ParticipantSession key={join.membershipId} join={join} socketOrigin={socketOrigin} terminate={terminate} leave={leave}/>;
   if(terminal)return <main className="signin" id="main"><Brand/><section className="panel login-card" data-testid="participant-terminal">
-    <p className="eyebrow">KHÔNG GIAN SINH VIÊN</p>
-    <h1>{terminal==='ended'?'Phiên học đã kết thúc':terminal==='expired'?'Quyền tham gia đã hết hạn':'Không còn quyền truy cập phiên'}</h1>
+    <p className="eyebrow">KHÔNG GIAN NGƯỜI THAM GIA</p>
+    <h1>{terminal==='ended'?'Phiên trình chiếu đã kết thúc':terminal==='expired'?'Quyền tham gia đã hết hạn':'Không còn quyền truy cập phiên'}</h1>
     <p className="muted">Nội dung slide, bản nháp chưa lưu và thông tin xác thực đã được loại khỏi giao diện. Bạn có thể tham gia một phiên khác bằng mã mới.</p>
     <button className="primary" onClick={leave}>Tham gia phiên khác</button>
     <a className="secondary-link" href="/">Về trang chủ</a>
   </section></main>;
   return <main className="signin" id="main"><Brand/><section className="panel login-card">
-    <p className="eyebrow">KHÔNG GIAN SINH VIÊN</p><h1>Tham gia lớp học.</h1>
-    <p className="muted">Nhập mã do giảng viên cung cấp. Bạn sẽ đến đúng slide đang trình chiếu và có thể xem lại các slide đã công bố.</p>
+    <p className="eyebrow">KHÔNG GIAN NGƯỜI THAM GIA</p><h1>Tham gia phiên.</h1>
+    <p className="muted">Nhập mã do người trình bày cung cấp. Bạn sẽ đến đúng slide đang trình chiếu và có thể xem lại các slide đã công bố.</p>
     <form className="stack" onSubmit={submit}>
       <label htmlFor="join-code">Mã tham gia</label>
       <input id="join-code" name="code" className="code-input" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={64} placeholder="12 ký tự" required disabled={busy}/>
       <label htmlFor="display-name">Tên hiển thị</label>
       <input id="display-name" name="displayName" value={name} onChange={e=>setName(e.target.value)} maxLength={120} placeholder="Tên của bạn" autoComplete="off" required disabled={busy}/>
-      <button className="primary" disabled={busy}>{busy?'Đang tham gia…':'Tham gia lớp học'}</button>
+      <button className="primary" disabled={busy}>{busy?'Đang tham gia…':'Tham gia phiên'}</button>
     </form>
     {error&&<p className="error" role="alert" data-testid="join-error">{error}</p>}
     <p className="muted small">Mỗi lượt tham gia tạo quyền riêng cho phiên này. Tải lại trang hoặc rời phiên sẽ cần nhập mã lại.</p>
-    <a className="secondary-link" href="/">Tôi là giảng viên</a>
+    <a className="secondary-link" href="/">Tôi là người trình bày</a>
   </section></main>;
 }
 
@@ -86,18 +86,18 @@ function ParticipantSession({join,socketOrigin,terminate,leave}:{join:JoinResult
       <button onClick={()=>setConfirmLeave(true)}>Rời phiên</button>
     </div></header>
     <main id="main" className="participant-main">
-      <div className="heading"><div><p className="eyebrow">PHIÊN HỌC TRỰC TIẾP</p>
-        <h1>{review?'Không gian xem lại':'Theo dõi bài giảng'}</h1><div className="row">
+      <div className="heading"><div><p className="eyebrow">PHIÊN TRÌNH CHIẾU TRỰC TIẾP</p>
+        <h1>{review?'Không gian xem lại':'Theo dõi bài trình chiếu'}</h1><div className="row">
         <span className="pill" data-testid="participant-mode">{review?'Xem lại độc lập':'Follow Live'}</span>
         <span className="muted small" data-testid="participant-sequence">Sequence {snapshot.sequence}</span></div>
       </div><button onClick={refresh}>Đồng bộ lại</button></div>
       {connection==='offline'&&<p className="notice" role="status">Đang hiển thị nội dung đã nhận gần nhất. Kết nối lại để cập nhật; không có quyền mở slide chưa công bố.</p>}
       {connection==='http'&&<p className="notice" role="status">Kênh realtime chưa sẵn sàng. Hệ thống đang đối soát qua HTTP.</p>}
       {connection==='syncing'&&<p className="notice" role="status">Đang lấy trạng thái mới từ máy chủ.</p>}
-      {confirmLeave&&<section className="panel stack" role="alertdialog" aria-label="Xác nhận rời phiên"><h2>Rời phiên học?</h2><p>Bạn sẽ cần mã tham gia để vào lại với quyền sinh viên mới.</p>{notes.unsaved&&<p className="error">Bạn còn ghi chú chưa lưu. Rời phiên sẽ bỏ bản nháp chưa được xác nhận.</p>}<div className="actions"><button onClick={()=>setConfirmLeave(false)}>Hủy</button><button className="danger-button" onClick={leave}>Xác nhận rời phiên</button></div></section>}
+      {confirmLeave&&<section className="panel stack" role="alertdialog" aria-label="Xác nhận rời phiên"><h2>Rời phiên trình chiếu?</h2><p>Bạn sẽ cần mã tham gia để vào lại với quyền người tham gia mới.</p>{notes.unsaved&&<p className="error">Bạn còn ghi chú chưa lưu. Rời phiên sẽ bỏ bản nháp chưa được xác nhận.</p>}<div className="actions"><button onClick={()=>setConfirmLeave(false)}>Hủy</button><button className="danger-button" onClick={leave}>Xác nhận rời phiên</button></div></section>}
       <div className={'participant-grid '+(review?'reviewing':'following')}>
         <div className="stack participant-content">
-          <nav className="workspace-tabs" aria-label="Không gian cá nhân"><button aria-pressed={workspace==='slides'} onClick={()=>openWorkspace('slides')}>Bài giảng</button><button aria-pressed={workspace==='notes'} onClick={()=>openWorkspace('notes')}>Ghi chú</button><button aria-pressed={workspace==='materials'} onClick={()=>openWorkspace('materials')}>Tài liệu</button></nav>
+          <nav className="workspace-tabs" aria-label="Không gian cá nhân"><button aria-pressed={workspace==='slides'} onClick={()=>openWorkspace('slides')}>Bài trình chiếu</button><button aria-pressed={workspace==='notes'} onClick={()=>openWorkspace('notes')}>Ghi chú</button><button aria-pressed={workspace==='materials'} onClick={()=>openWorkspace('materials')}>Tài liệu</button></nav>
           {notes.unsaved&&<p className="notice small" data-testid="unsaved-notes">Có ghi chú chưa được xác nhận lưu trong phiên này.</p>}
           <div className="row"><h2>{workspace==='notes'?'Ghi chú cá nhân':workspace==='materials'?'Tài liệu đã công bố':review?'Slide đang xem lại':'Slide đang trình chiếu'}</h2><span className={'pill '+(!review&&connection==='live'?'live':'')}>Slide {selectedOrdinal}</span></div>
           {workspace==='notes'?<NoteEditor key={selection.slideId} notes={notes} slideId={selection.slideId} ordinal={selectedOrdinal} online={accessReady} onFocus={focusNote}/>:workspace==='materials'?<Materials key={selection.slideId} join={join} slideId={selection.slideId} ordinal={selectedOrdinal} initial={selection.slideId===snapshot.currentSlideId?snapshot.currentSlide:undefined} online={accessReady} accessError={accessError}/>:review?<ReviewStage key={selection.slideId} join={join} slideId={selection.slideId} initial={selection.slideId===snapshot.currentSlideId?snapshot.currentSlide:undefined} ordinal={selectedOrdinal} accessError={accessError} connection={connection}/>:<SlideStage key={snapshot.currentSlideId} slide={snapshot.currentSlide} token={join.token} sessionId={join.sessionId} ordinal={currentOrdinal} testId="participant-stage" onAccessError={accessError}/>}
@@ -106,10 +106,10 @@ function ParticipantSession({join,socketOrigin,terminate,leave}:{join:JoinResult
         </div>
         {review&&<section className="panel stack mini-live" aria-label="Mini Live"><div className="row"><div><h2>Mini Live</h2><p className="small muted" data-testid="mini-ordinal">{connection==='live'?'Đang chiếu':'Bản gần nhất'} · Slide {currentOrdinal}</p></div><button aria-expanded={!collapsed} aria-controls="mini-live-stage" onClick={()=>setCollapsed(v=>!v)}>{collapsed?'Mở Mini Live':'Thu gọn'}</button></div>
           {!collapsed&&<div id="mini-live-stage"><SlideStage key={snapshot.currentSlideId} slide={snapshot.currentSlide} token={join.token} sessionId={join.sessionId} ordinal={currentOrdinal} compact testId="participant-mini" onAccessError={accessError}/></div>}
-          <button className="primary" onClick={goLive}>Go Live — Về bài giảng</button>
+          <button className="primary" onClick={goLive}>Go Live — Về bài trình chiếu</button>
         </section>}
         <section className="panel stack participant-release"><div className="row"><h2>Slide đã công bố</h2><span className="pill">{snapshot.releasedSlides.length} slide</span></div>
-          <p className="small muted">Chỉ hiển thị các slide đã được giảng viên mở. Slide chưa công bố không có trong danh sách.</p>
+          <p className="small muted">Chỉ hiển thị các slide đã được người trình bày mở. Slide chưa công bố không có trong danh sách.</p>
           <div className="released-grid" aria-label="Danh sách slide đã công bố" data-testid="released-slides">
             {snapshot.releasedSlides.map(s=><button key={s.slideId} aria-label={'Xem lại slide '+s.ordinal} aria-pressed={selection.slideId===s.slideId} data-ordinal={s.ordinal} onClick={()=>choose(s.slideId)}><strong>{s.ordinal}</strong><small>{s.slideId===snapshot.currentSlideId?'Đang chiếu':'Đã mở'}</small></button>)}
           </div>
