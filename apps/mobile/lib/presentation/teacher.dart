@@ -167,7 +167,7 @@ class _HostPageState extends State<_HostPage> with WidgetsBindingObserver{
     final p=_host.presenter;
     final state=_host.state,enabled=_host.canCommand;
     final label=switch(state){HostState.ready=>'Đang trình chiếu',HostState.loading=>'Đang đồng bộ',HostState.offline=>'Mất đồng bộ — bản gần nhất',HostState.paused=>'Đã tạm dừng',HostState.ended=>'Phiên đã kết thúc',HostState.denied=>'Không có quyền truy cập'};
-    final index=p?.outline.indexWhere((s)=>s.id==p.current.id)??-1;
+    final index=p==null?-1:p.outline.indexWhere((s)=>s.id==p.current.id);
     return PopScope(canPop:_leaving,onPopInvokedWithResult:(didPop,result){if(!didPop)unawaited(_back());},child:Scaffold(
       appBar:AppBar(leading:IconButton(tooltip:'Quay lại phòng',onPressed:_back,icon:const Icon(Icons.arrow_back)),title:const Text('Presenter')),
       body:SafeArea(child:boundedScroll([

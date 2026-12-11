@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:presentflow_mobile/main.dart';
+import 'package:presentflow_mobile/domain/models.dart';
 import 'support/fixture_api.dart';
 
 const boundaryKey=ValueKey('capture-root');
@@ -50,7 +51,9 @@ Future<void> join(WidgetTester t,FixtureApi api)async{
 }
 Future<void> scrollTo(WidgetTester t,Finder f,{Finder? scrollable})async{
   if(f.evaluate().isEmpty){
-    await t.scrollUntilVisible(f,250,scrollable:scrollable??find.byType(Scrollable).first,maxScrolls:25);
+    final target=scrollable??find.byType(Scrollable).first;
+    t.state<ScrollableState>(target).position.jumpTo(0);await settle(t);
+    if(f.evaluate().isEmpty)await t.scrollUntilVisible(f,250,scrollable:target,maxScrolls:25);
   }else{await t.ensureVisible(f);}
   await settle(t);
 }
