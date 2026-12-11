@@ -49,7 +49,22 @@ jobs:
       - run: npm ci --no-fund
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      - name: Real PostgreSQL tests and transaction acceptance
+        env:
+          PF_TRANSACTION_EVIDENCE_DIR: ${{ runner.temp }}/pf-transaction-evidence
+          PF_TRANSACTION_CHECKOUT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$TEST_DATABASE_URL"
+          npm test
+          test -s "$PF_TRANSACTION_EVIDENCE_DIR/transaction-acceptance.json"
+          node --input-type=module -e 'import fs from "node:fs"; import assert from "node:assert/strict"; const x=JSON.parse(fs.readFileSync(process.env.PF_TRANSACTION_EVIDENCE_DIR+"/transaction-acceptance.json","utf8")); assert.equal(x.status,"PASS"); assert.equal(x.checkout,process.env.PF_TRANSACTION_CHECKOUT); assert.equal(x.caseCount,9); assert.equal(x.lockQueues.length,6); console.log("PF_TRANSACTION_EVIDENCE_VERIFIED");'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: f001-16-transaction-acceptance
+          path: ${{ runner.temp }}/pf-transaction-evidence/transaction-acceptance.json
+          if-no-files-found: error
+          retention-days: 14
       - run: npm audit --audit-level=high
       - uses: actions/upload-artifact@v4
         if: always()
