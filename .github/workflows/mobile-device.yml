@@ -12,10 +12,16 @@ on:
       - 'apps/api/**'
       - '.github/workflows/mobile-device.yml'
   workflow_dispatch:
+    inputs:
+      input_only:
+        description: 'Only run isolated Android input diagnostics (no APK/E2E)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   android-apk:
+    if: github.event_name != 'workflow_dispatch' || !inputs.input_only
     name: Build and publish standalone Android debug APK
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -74,10 +80,164 @@ jobs:
           overwrite: true
           retention-days: 14
 
+  android-input:
+    name: Isolated Android input (${{ matrix.profile }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: phone
+            size: 1080x1920
+            density: 440
+          - profile: tablet
+            size: 1600x1920
+            density: 320
+    env:
+          POSTGRES_USER: presentflow_ci
+          POSTGRES_PASSWORD: ephemeral_ci_only
+          POSTGRES_DB: presentflow_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U presentflow_ci -d presentflow_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      PF_ANDROID_EVIDENCE: ${{ github.workspace }}/apps/mobile/evidence-input
+      PF_DEVICE_PROFILE: ${{ matrix.profile }}
+      PF_EMULATOR_SIZE: ${{ matrix.size }}
+      PF_EMULATOR_DENSITY: '${{ matrix.density }}'
+      PF_CHECKOUT_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Initialize diagnostic directories
+        run: |
+          export PF_BOOT_EVIDENCE="$RUNNER_TEMP/pf-boot-evidence"
+          echo "PF_BOOT_EVIDENCE=$PF_BOOT_EVIDENCE" >> "$GITHUB_ENV"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/pf-android-user"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          echo "ANDROID_USER_HOME=$ANDROID_USER_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          mkdir -p "$PF_BOOT_EVIDENCE" "$PF_ANDROID_EVIDENCE" "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME"
+          printf '%s\n' "$PF_DEVICE_PROFILE" "$GITHUB_SHA" "$GITHUB_RUN_ID" > "$PF_BOOT_EVIDENCE/run.txt"
+          bash -n apps/mobile/tool/ci/boot-android.sh
+          bash -n apps/mobile/tool/ci/smoke-android-apk.sh
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+          cache-dependency-path: |
+            apps/mobile/android/**/*.gradle.kts
+            apps/mobile/android/gradle/wrapper/gradle-wrapper.properties
+            apps/mobile/pubspec.lock
+      - name: Install pinned Flutter SDK
+        run: |
+          git clone --depth 1 --branch 3.50.2 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Android SDK, fresh AVD and locked Flutter dependencies
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          {
+            set +o pipefail
+            yes | sdkmanager --licenses >/dev/null
+            set -o pipefail
+            sdkmanager --install "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+            printf 'no\n' | avdmanager create avd --name presentflow_ci --package "system-images;android-35;google_apis;x86_64" --abi x86_64 --path "$ANDROID_AVD_HOME/presentflow_ci.avd" --force
+            printf '\nANDROID_HOME=%s\nANDROID_USER_HOME=%s\nANDROID_AVD_HOME=%s\n' "$ANDROID_HOME" "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME"
+            ls -la "$ANDROID_AVD_HOME"
+            test -s "$ANDROID_AVD_HOME/presentflow_ci.ini"
+            test -s "$ANDROID_AVD_HOME/presentflow_ci.avd/config.ini"
+            cat "$ANDROID_AVD_HOME/presentflow_ci.ini"
+            grep -E '^(abi.type|image.sysdir.1|hw.cpu.arch|tag.id)=' "$ANDROID_AVD_HOME/presentflow_ci.avd/config.ini"
+            grep -Fxq "path=$ANDROID_AVD_HOME/presentflow_ci.avd" "$ANDROID_AVD_HOME/presentflow_ci.ini"
+            test -d "$ANDROID_HOME/system-images/android-35/google_apis/x86_64"
+            avdmanager list avd
+            flutter config --no-analytics
+            flutter precache --android
+            cd apps/mobile
+            flutter pub get --enforce-lockfile
+          } 2>&1 | tee "$PF_BOOT_EVIDENCE/sdk-setup.log"
+      - name: Install confirmed missing QEMU runtime library
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          {
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends libpulse0
+            dpkg-query -W libpulse0
+            ldconfig -p | grep 'libpulse.so.0'
+            # Diagnostic only: the emulator launcher may set its own library paths.
+            ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" || true
+          } 2>&1 | tee "$PF_BOOT_EVIDENCE/qemu-runtime-libraries.txt"
+      - name: KVM preflight and bounded Android cold boot
+        timeout-minutes: 9
+        run: |
+          if test -c /dev/kvm; then
+            sudo chgrp "$(id -gn)" /dev/kvm
+            sudo chmod g+rw /dev/kvm
+          fi
+          bash apps/mobile/tool/ci/boot-android.sh
+      - name: Isolated access-token input and real Android IME diagnostic
+        timeout-minutes: 14
+        working-directory: apps/mobile
+        run: |
+          set -euo pipefail
+          bash -n tool/ci/native-input-driver.sh
+          adb -s emulator-5554 logcat -c
+          bash tool/ci/native-input-driver.sh > "$PF_ANDROID_EVIDENCE/native-host.log" 2>&1 &
+          HOST_PID=$!
+          trap 'kill "$HOST_PID" 2>/dev/null || true' EXIT
+          timeout -k 15s 12m flutter drive --driver=test_driver/integration_test.dart --target=integration_test/input_diagnostic_test.dart -d emulator-5554 2>&1 | tee "$PF_ANDROID_EVIDENCE/input-drive.log"
+          wait "$HOST_PID"
+          grep -Fq 'PF_INPUT_LEGACY: first=' "$PF_ANDROID_EVIDENCE/input-drive.log"
+          grep -Fq 'PF_INPUT_SYNTHETIC_PASS' "$PF_ANDROID_EVIDENCE/input-drive.log"
+          grep -Fq 'PF_INPUT_NATIVE_PASS' "$PF_ANDROID_EVIDENCE/input-drive.log"
+          grep -Fq 'PF_HOST_OS_INPUT_2' "$PF_ANDROID_EVIDENCE/native-host.log"
+          python3 - <<'PY'
+          import json, os, hashlib
+          from pathlib import Path
+          root = Path(os.environ['PF_ANDROID_EVIDENCE'])
+          evidence = []
+          for n in (1, 2):
+              path = root / f'native-ime-{n}.png'
+              data = path.read_bytes()
+              assert data.startswith(bytes.fromhex('89504e470d0a1a0a')) and len(data) > 1024
+              evidence.append({'file': path.name, 'sha256': hashlib.sha256(data).hexdigest()})
+          (root / 'input-diagnostic.json').write_text(json.dumps({
+              'status': 'PASS', 'profile': os.environ['PF_DEVICE_PROFILE'],
+              'commit': os.environ['PF_CHECKOUT_SHA'],
+              'backend': 'FixtureApi only', 'keyboard': 'actual Android IME visible + adb OS key events; not soft-key touch or physical device',
+              'screenshots': evidence}, indent=2) + '\n')
+          PY
+      - name: Collect diagnostic logs
+        if: always()
+        run: |
+          mkdir -p "$PF_ANDROID_EVIDENCE"
+          timeout -k 2s 20s adb -s emulator-5554 logcat -d -s flutter AndroidRuntime > "$PF_ANDROID_EVIDENCE/logcat.txt" 2>&1 || true
+          timeout -k 2s 10s adb -s emulator-5554 emu kill || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-input-${{ matrix.profile }}-diagnostics
+          path: |
+            apps/mobile/evidence-input/
+            ${{ runner.temp }}/pf-boot-evidence/
+          if-no-files-found: error
+          retention-days: 14
+
   android-emulator:
     name: Android emulator (${{ matrix.profile }})
     runs-on: ubuntu-24.04
-    needs: android-apk
+    needs: [android-apk, android-input]
+    if: github.event_name != 'workflow_dispatch' || !inputs.input_only
     timeout-minutes: 50
     strategy:
       fail-fast: false

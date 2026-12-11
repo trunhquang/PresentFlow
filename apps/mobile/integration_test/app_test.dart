@@ -9,6 +9,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:presentflow_mobile/main.dart' as app;
 import 'package:presentflow_mobile/domain/models.dart';
 import 'package:presentflow_mobile/infrastructure/api.dart';
+import 'support/controlled_input.dart';
 
 const origin=String.fromEnvironment('PF_API_ORIGIN');
 const handoff=String.fromEnvironment('PF_NATIVE_TEST_ORIGIN');
@@ -59,16 +60,7 @@ Future<void> tap(WidgetTester t,Finder finder,String label)async{
   print('PF_DEVICE_ACTION: $label');
 }
 Future<void> enter(WidgetTester t,String field,String value)async{
-  final finder=key(field);
-  FocusManager.instance.primaryFocus?.unfocus();
-  await t.pump(const Duration(milliseconds:300));
-  await seen(t,finder,field);
-  await waitFor(t,()=>t.widget<TextField>(finder).enabled!=false,'editable $field');
-  await t.ensureVisible(finder);
-  await t.pump(const Duration(milliseconds:200));
-  await t.enterText(finder,value);
-  await waitFor(t,()=>t.widget<TextField>(finder).controller?.text==value,'input committed $field');
-  // Never print or pass actual input values to expect(), including tokens.
+  await controlledEnter(t,key(field),value,field);
   print('PF_DEVICE_INPUT: $field committed');
 }
 Future<void> shot(WidgetTester t,String name)async{
@@ -140,6 +132,8 @@ void main(){
     final host=await api.authenticateTeacher(data['host'] as String);
     Identity? other;
     var surfaceReady=false;
+    // E2E uses one deterministic input transport; native IME is tested independently.
+    binding.testTextInput.register();
     try{
       final w=await api.workspace(host);
       expect(w.rooms.any((r)=>r.id==deck['room']),true);
@@ -245,7 +239,9 @@ void main(){
       rethrow;
     }finally{
       other?.clear();host.clear();api.close();
+      await clearInputFocus(t);
       await t.pumpWidget(const SizedBox.shrink());await t.pump();
+      binding.testTextInput.unregister();
     }
   },timeout:const Timeout(Duration(minutes:5)));
 }
