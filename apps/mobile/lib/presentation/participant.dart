@@ -133,7 +133,7 @@ class _ParticipantPageState extends State<ParticipantPage> with WidgetsBindingOb
                 if(!keyboard&&box.maxHeight>=450)TextButton(onPressed:()=>setState(()=>_collapsed=!_collapsed),child:Text(compact?'Mở Mini Live':'Thu gọn'))]),
               if(!compact)Stage(key:ValueKey('mini-${current.id}'),slide:current,ordinal:liveOrdinal,compact:true),
               FilledButton(onPressed:_goLive,child:const Text('Go Live — Về bài giảng')),
-            ])))),
+            ]))),
           Expanded(child:boundedScroll([
             Tag(connection,key:const ValueKey('participant-connection'),color:_session.state==LinkState.realtime?pfSuccess:pfWarning),
             heading(review?'Không gian xem lại':'Theo dõi bài giảng'),
