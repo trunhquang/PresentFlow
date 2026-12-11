@@ -46,3 +46,6 @@ Web /join public POST bridge only to /v1/join (no bearer accepted); authenticate
 
 ## F001-12 implementation profile
 Web note-only GET/PUT proxy, authenticated, 640 KiB route body limit, all other limits unchanged. Participant workspace pins released selection while Notes/Materials open. Memory-only per-session/membership slide drafts with one in-flight request, 800ms debounce, exact pending reconciliation via GET, explicit conflict choices and no force overwrite. After end/denial/expiry clear UI and unsaved draft; leave warning. Selected released asset IDs from slide DTO; raster/plain text preview or safe download, no raw deck. No new note broadcast, schema or public routes. See docs/implementation/F001-12-web-notes-materials.md.
+
+## F001-13 implementation profile
+Flutter native dart:io typed API to configured HTTPS origin (explicit development loopback/emulator HTTP), existing pinned socket_io_client; no redirects, bounded bytes/timeouts, memory-only scoped credential. Participant controller verifies role DTOs, preserves release set and independent review, uses metadata hints and HTTP reconciliation with lifecycle pause/resume and terminal cleanup. Per-slide draft/retry/conflict store; UI debounce and host command state integration F001-14. No Flutter Web or device deployment claim.

@@ -45,3 +45,6 @@ Open /join and use a real session join code. Enable room/session, slide/asset an
 
 ## Web Notes & Materials (F001-12)
 Enable ENABLE_PRIVATE_NOTES_API=true alongside existing participant API flags. Open /join, select Ghi chú or Tài liệu. Note drafts in memory survive slide switching and temporary network loss only; no cross-reload persistence. Explicit conflict choices; selected released materials only. See docs/implementation/F001-12-web-notes-materials.md.
+
+## Flutter native client layer (F001-13)
+Use PresentFlowApi with a trusted HTTPS backend origin, nativeSocketFactory and ParticipantController. Dev-only loopback/10.0.2.2 HTTP needs explicit allowDevelopmentHttp. Current shell remains until F001-14; no WebView. Run flutter pub get --enforce-lockfile, flutter analyze, flutter test --exclude-tags native-live. CI runs tagged native VM integration separately against disposable real backend. See docs/implementation/F001-13-flutter-api-realtime.md.

@@ -39,3 +39,6 @@ PR #11 merged a5846d2, PR CI 48518283062 green. F001-11 production /join, author
 
 ## F001-12 — Web Notes & Materials
 PR #12 merged b53f181 after green PR CI 48520530422. F001-12 integrates private per-slide note state, debounce, CAS conflict/recovery, memory-only drafts, released material preview/download and keyboard-safe mini stage. Matching CI pending. No durable cross-reload drafts, device/IdP or full acceptance claims.
+
+## F001-13 — Flutter API & Socket.IO
+PR #13 merged fadbec3; PR CI 48522841724 passed. Native Dart VM typed API, credentials, Socket.IO transport, independent release reducer, lifecycle reconciliation and note draft state. Exact-head Flutter tests/live integration pending. Native UI/device wrappers remain F001-14/15.
