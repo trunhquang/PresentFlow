@@ -11,6 +11,6 @@ const server=createServer((req,res)=>{
   if(req.method!=='GET'||req.url!=='/fixture'||!['127.0.0.1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)){
     res.writeHead(404).end();return;
   }
-  res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store','Content-Length':data.length});res.end(data);
+  res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store','X-PresentFlow-Fixture':'device-ci-v1','Content-Length':data.length});res.end(data);
 });
 server.listen(3102,'127.0.0.1',()=>console.log('Mobile fixture handoff ready'));

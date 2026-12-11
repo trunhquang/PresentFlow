@@ -239,7 +239,8 @@ jobs:
           done
           curl --connect-timeout 2 --max-time 3 -fsS http://127.0.0.1:3102/fixture -o /dev/null
           cd apps/mobile
-          flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d emulator-5554 --dart-define=PF_API_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_SOCKET_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_ALLOW_DEV_HTTP=true --dart-define=PF_NATIVE_TEST_ORIGIN=http://127.0.0.1:3102 2>&1 | sed -uE 's/pfg1_[A-Za-z0-9_-]+/[REDACTED]/g; s/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[REDACTED]/g' | tee "$PF_ANDROID_EVIDENCE/flutter-drive.log"
+          timeout -k 15s 12m flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d emulator-5554 --dart-define=PF_API_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_SOCKET_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_ALLOW_DEV_HTTP=true --dart-define=PF_NATIVE_TEST_ORIGIN=http://127.0.0.1:3102 2>&1 | sed -uE 's/pfg1_[A-Za-z0-9_-]+/[REDACTED]/g; s/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[REDACTED]/g' | tee "$PF_ANDROID_EVIDENCE/flutter-drive.log"
+          grep -Fq 'PF_DEVICE_FIXTURE: HTTP 200 from disposable loopback handoff' "$PF_ANDROID_EVIDENCE/flutter-drive.log"
           printf '%s\n' 'flutter drive exited 0' > "$PF_ANDROID_EVIDENCE/integration.ok"
       - name: Collect filtered native device logs
         if: always()

@@ -12,16 +12,19 @@ import 'package:presentflow_mobile/infrastructure/api.dart';
 
 const origin=String.fromEnvironment('PF_API_ORIGIN');
 const handoff=String.fromEnvironment('PF_NATIVE_TEST_ORIGIN');
-final binding=IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+late final IntegrationTestWidgetsFlutterBinding binding;
 Future<Map<String,dynamic>> fixture()async{
   if(origin!='http://127.0.0.1:3101'||handoff!='http://127.0.0.1:3102')throw StateError('CI loopback required');
-  final http=HttpClient();
+  final http=HttpClient()..connectionTimeout=const Duration(seconds:8)..findProxy=((_)=>'DIRECT');
   try{
-    final request=await http.getUrl(Uri.parse('$handoff/fixture'));
+    final request=await http.getUrl(Uri.parse('$handoff/fixture')).timeout(const Duration(seconds:10));
     request.followRedirects=false;
-    final res=await request.close();
-    if(res.statusCode!=200)throw StateError('Fixture unavailable');
-    return jsonDecode(await utf8.decoder.bind(res).join()) as Map<String,dynamic>;
+    final res=await request.close().timeout(const Duration(seconds:10));
+    if(res.statusCode!=200)throw StateError('Fixture unavailable: HTTP ${res.statusCode}');
+    if(res.headers.value('x-presentflow-fixture')!='device-ci-v1')throw StateError('Fixture response not from CI handoff');
+    final data=jsonDecode(await utf8.decoder.bind(res).join().timeout(const Duration(seconds:10))) as Map<String,dynamic>;
+    print('PF_DEVICE_FIXTURE: HTTP 200 from disposable loopback handoff');
+    return data;
   }finally{http.close(force:true);}
 }
 Future<void> waitFor(WidgetTester t,bool Function() condition,String label,{int seconds=20})async{
@@ -87,7 +90,12 @@ Future<String> activeSession(PresentFlowApi api,Identity host,Map<String,dynamic
   return w.sessions.singleWhere((s)=>s.roomId==deck['room']).id;
 }
 void main(){
+  // Dart top-level variables are lazy: initialize eagerly BEFORE testWidgets
+  // can install the default widget binding and its HTTP mock.
+  binding=IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  print('PF_DEVICE_BINDING: IntegrationTestWidgetsFlutterBinding initialized');
   testWidgets('Android native education and product workshop end-to-end with real backend',(t)async{
+    expect(TestWidgetsFlutterBinding.instance,same(binding));
     final data=await fixture();
     final deck=data['deck'] as Map<String,dynamic>,workshop=data['notesDeck'] as Map<String,dynamic>;
     final slides=List<String>.from(deck['slides'] as List);

@@ -63,3 +63,6 @@ At d72ae84: APK artifact 16493860745 uploaded and validated by both profiles; re
 
 ### F001-15 — APK installed, native launch timeout
 889d797: regressions 48732056496 PASS; APK 16496035673 verified and installed on both Android profiles after strict boot/display checks passed. am start -W timed out (124), emulator console subsequently refused connection; root cause unconfirmed. Explicit SwiftShader/GLES CI renderer compatibility experiment plus pre-launch/host/emulator logs and strict launch status/resumed activity/screenshot gates; new exact-head CI pending. No integration acceptance.
+
+### F001-15 — standalone APK runs, integration harness blocked
+1d82180: regressions 48734619668 PASS; APK 16495238917 verified; both emulators booted, installed and launched the exact standalone app, with MainActivity/PID and screenshot smoke checks PASS. Device workflow 48734619704 failed at integration fixture HTTP request; flutter_test default HTTP mock warning and 16-minute driver timeout. Eager integration binding initialization before testWidgets, binding identity check, bounded real fixture response validation and drive timeout added. Both actual application integration flows still unaccepted.
