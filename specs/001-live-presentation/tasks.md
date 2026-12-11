@@ -35,7 +35,8 @@ Evidence: PR #4 locked-install CI 48504766903; PR #5 combined CI 48505182561. Fl
 - [x] F001-15 SDK-generated Android/iOS wrappers, debug APK build/install, native Android phone/tablet integration_test, device screenshots/logs; education and non-education workshop; no WebView. iOS compile and physical devices remain separate gates.
   Evidence: PR #16 merged 07d5237; PR CI 48755929083 (4/4) and 48755929007 (6/6), APK artifact 16508036070, Phone evidence 16507648880, Tablet evidence 16507687683, matrix 16508087536. 22 acceptance PNGs + 2 manifests + 4 resource diagnostics. Android emulator only; iOS compile, physical devices, production and native export remain separate.
 ## Phase 4: acceptance
-- [ ] F001-16 DB transaction tests for jump/skip, backtracking, duplicate receipt, stale concurrent command, ended session.
+- [x] F001-16 DB transaction tests for jump/skip, backtracking, duplicate receipt, stale concurrent command, ended session.
+  Evidence: PR #17 merged ad2da73; Foundation CI 48760363007 (90/90 API tests, 9/9 transaction cases, 6/6 observed lock queues), Android CI 48760363029 (6/6) and acceptance artifact 16509607373. Android matrix 16510858254; no production/physical-device claims.
 - [ ] F001-17 API/socket/asset negative tests for direct ID guessing, wrong role/room, unpublished slides/thumbnails, speaker notes and other learner notes.
 - [ ] F001-18 Two-room multi-client E2E, late join, disconnect/reconnect, event gap, personal review and note draft; web/Flutter screen evidence.
 - [ ] F001-19 Record actual T03/T06/T10-slide/T12 results, review unresolved risks, update PRD traceability and converge. Do not claim full quiz-answer or full demo acceptance yet.
