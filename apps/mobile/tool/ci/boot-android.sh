@@ -52,11 +52,12 @@ cat "$PF_BOOT_EVIDENCE/avd-list.txt"
 tr -d '\r' < "$PF_BOOT_EVIDENCE/avd-list.txt" | grep -Fxq presentflow_ci || { log "Configured AVD not enumerated by emulator"; exit 1; }
 log "AVD presentflow_ci verified"
 timeout -k 2s 20s adb start-server
-log "Starting fresh API 35 AVD: KVM required, software GPU, 2 cores, 3072 MiB"
+log "Starting fresh API 35 AVD: KVM required, SwiftShader GLES, Vulkan disabled for CI, 2 cores, 3072 MiB"
 nohup emulator -avd presentflow_ci -port 5554 -accel on -no-window \
-  -no-audio -no-boot-anim -gpu software -no-snapshot -wipe-data \
+  -no-audio -no-boot-anim -gpu swiftshader -feature -Vulkan -no-snapshot -wipe-data \
   -cores 2 -memory 3072 -verbose </dev/null > "$PF_BOOT_EVIDENCE/emulator.log" 2>&1 &
 pid=$!
+printf '%s\n' "$pid" > "$RUNNER_TEMP/pf-emulator.pid"
 start=$SECONDS
 booted=false
 while (( SECONDS - start < 360 )); do

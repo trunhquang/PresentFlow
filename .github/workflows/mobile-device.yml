@@ -44,6 +44,7 @@ jobs:
           flutter precache --android
           flutter pub get --enforce-lockfile
           bash -n tool/ci/boot-android.sh
+          bash -n tool/ci/smoke-android-apk.sh
           python3 -m py_compile tool/ci/verify-device-evidence.py
       - name: Build standalone debug APK (no credentials embedded)
         timeout-minutes: 17
@@ -123,6 +124,7 @@ jobs:
           mkdir -p "$PF_BOOT_EVIDENCE" "$PF_ANDROID_EVIDENCE" "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME"
           printf '%s\n' "$PF_DEVICE_PROFILE" "$GITHUB_SHA" "$GITHUB_RUN_ID" > "$PF_BOOT_EVIDENCE/run.txt"
           bash -n apps/mobile/tool/ci/boot-android.sh
+          bash -n apps/mobile/tool/ci/smoke-android-apk.sh
       - uses: actions/download-artifact@v4
         with:
           name: presentflow-android-debug-apk
@@ -207,15 +209,8 @@ jobs:
           overwrite: true
           retention-days: 14
       - name: Install and launch identical standalone APK
-        timeout-minutes: 3
-        run: |
-          set -euo pipefail
-          timeout -k 5s 120s adb -s emulator-5554 install -r apps/mobile/apk-evidence/PresentFlow-0.1.0-emulator-debug.apk
-          timeout -k 2s 30s adb -s emulator-5554 shell am start -W -n vn.presentflow.presentflow_mobile/.MainActivity
-          sleep 4
-          timeout -k 2s 10s adb -s emulator-5554 shell pidof vn.presentflow.presentflow_mobile
-          timeout -k 2s 20s adb -s emulator-5554 exec-out screencap -p > "$PF_ANDROID_EVIDENCE/00-installed-apk.png"
-          timeout -k 2s 10s adb -s emulator-5554 shell am force-stop vn.presentflow.presentflow_mobile
+        timeout-minutes: 5
+        run: bash apps/mobile/tool/ci/smoke-android-apk.sh
       - name: Build backend
         timeout-minutes: 5
         working-directory: apps/api
@@ -252,6 +247,17 @@ jobs:
         run: |
           mkdir -p "$PF_ANDROID_EVIDENCE"
           timeout -k 2s 25s adb -s emulator-5554 logcat -d -s flutter AndroidRuntime 2>/dev/null | sed -E 's/pfg1_[A-Za-z0-9_-]+/[REDACTED]/g; s/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[REDACTED]/g' > "$PF_ANDROID_EVIDENCE/logcat.txt" || true
+          {
+            date -u
+            if test -s "$RUNNER_TEMP/pf-emulator.pid"; then ps -p "$(cat "$RUNNER_TEMP/pf-emulator.pid")" -o pid,ppid,stat,etimes,rss,pcpu,comm || true; fi
+            free -h
+            if test -r /sys/fs/cgroup/memory.events; then cat /sys/fs/cgroup/memory.events; fi
+            timeout -k 2s 5s sudo dmesg --color=never 2>/dev/null | grep -Ei 'out of memory|oom-kill|killed process|qemu.*segfault' | tail -n 50 || true
+            timeout -k 2s 8s adb devices -l || true
+          } > "$PF_ANDROID_EVIDENCE/runner-final.txt" 2>&1
+          if test -f "$PF_BOOT_EVIDENCE/emulator.log"; then
+            tail -n 4000 "$PF_BOOT_EVIDENCE/emulator.log" | sed -E 's/pfg1_[A-Za-z0-9_-]+/[REDACTED]/g; s/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[REDACTED]/g' > "$PF_ANDROID_EVIDENCE/emulator-final.log"
+          fi
           timeout -k 2s 10s adb -s emulator-5554 emu kill || true
       - name: Verify actual device acceptance evidence
         run: python3 apps/mobile/tool/ci/verify-device-evidence.py
