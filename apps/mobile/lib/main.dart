@@ -1,49 +1,101 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+import 'domain/models.dart';
+import 'infrastructure/api.dart';
+import 'infrastructure/realtime.dart';
+import 'presentation/common.dart';
+import 'presentation/teacher.dart';
+import 'presentation/participant.dart';
 
-void main() => runApp(const PresentFlowApp());
-
-class PresentFlowApp extends StatelessWidget {
-  const PresentFlowApp({super.key});
-  @override
-  Widget build(BuildContext context) {
-    const primary = Color(0xFF2457D6);
-    return MaterialApp(
-      title: 'PresentFlow',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: primary).copyWith(primary: primary),
-        scaffoldBackgroundColor: const Color(0xFFF5F7FA),
-      ),
-      home: Scaffold(
-        appBar: AppBar(title: const Text('PresentFlow')),
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 600),
-                child: Card(
-                  color: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0xFFD7DEE8))),
-                  child: const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('FOCUS CLASSROOM · 001', style: TextStyle(color: primary, fontWeight: FontWeight.w700, fontSize: 12)),
-                      SizedBox(height: 16),
-                      Text('Không gian trình chiếu tương tác', style: TextStyle(fontSize: 28, height: 1.2, fontWeight: FontWeight.w700, color: Color(0xFF172033))),
-                      SizedBox(height: 12),
-                      Text('Mobile client đang ở giai đoạn nền tảng. Đăng nhập, tham gia lớp và xem slide sẽ được kết nối với API đã xác thực.', style: TextStyle(fontSize: 16, height: 1.5)),
-                      SizedBox(height: 20),
-                      Text('Chưa có phiên học trực tuyến', key: ValueKey('session-unavailable'), style: TextStyle(color: primary, fontWeight: FontWeight.w600)),
-                    ]),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+void main()=>runApp(const PresentFlowApp());
+/// Origin comes from trusted build configuration, never a join link or token.
+/// Tests can inject deterministic adapters without a production auth bypass.
+class PresentFlowApp extends StatelessWidget{
+  final PresentFlowApi? api;
+  final LinkFactory? links;
+  final String? testFontFamily;
+  const PresentFlowApp({super.key,this.api,this.links,this.testFontFamily});
+  @override Widget build(BuildContext context)=>MaterialApp(
+    title:'PresentFlow',debugShowCheckedModeBanner:false,
+    theme:ThemeData(useMaterial3:true,fontFamily:testFontFamily,colorScheme:ColorScheme.fromSeed(seedColor:pfBlue).copyWith(primary:pfBlue,surface:Colors.white),scaffoldBackgroundColor:pfCanvas,
+      appBarTheme:const AppBarTheme(backgroundColor:Colors.white,foregroundColor:pfInk),
+      inputDecorationTheme:InputDecorationTheme(border:OutlineInputBorder(borderRadius:BorderRadius.circular(8)),filled:true,fillColor:Colors.white),
+      filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(minimumSize:const Size(44,48))),
+      outlinedButtonTheme:OutlinedButtonThemeData(style:OutlinedButton.styleFrom(minimumSize:const Size(44,48))),
+      textButtonTheme:TextButtonThemeData(style:TextButton.styleFrom(minimumSize:const Size(44,48)))),
+    home:_Entry(api:api,links:links));
+}
+class _Entry extends StatefulWidget{
+  final PresentFlowApi? api;final LinkFactory? links;
+  const _Entry({this.api,this.links});
+  @override State<_Entry> createState()=>_EntryState();
+}
+class _EntryState extends State<_Entry>{
+  PresentFlowApi? _api;
+  LinkFactory? _links;
+  final _token=TextEditingController(),_code=TextEditingController(),_name=TextEditingController();
+  Identity? _teacher;
+  GuestJoin? _guest;
+  bool _join=false,_busy=false;
+  String _error='';
+  @override void initState(){
+    super.initState();
+    if(widget.api!=null&&widget.links!=null){_api=widget.api;_links=widget.links;return;}
+    const origin=String.fromEnvironment('PF_API_ORIGIN');
+    const socket=String.fromEnvironment('PF_SOCKET_ORIGIN');
+    const dev=bool.fromEnvironment('PF_ALLOW_DEV_HTTP');
+    if(origin.isEmpty)return;
+    try{
+      _api=PresentFlowApi(origin,allowDevelopmentHttp:dev);
+      _links=nativeSocketFactory(socket.isEmpty?origin:socket,allowDevelopmentHttp:dev);
+    }catch(_){_api?.close();_api=null;_links=null;}
+  }
+  @override void dispose(){
+    _teacher?.clear();_guest?.identity.clear();_token.dispose();_code.dispose();_name.dispose();
+    if(widget.api==null)_api?.close();super.dispose();
+  }
+  void _reset(){
+    _teacher?.clear();_guest?.identity.clear();
+    _token.clear();_code.clear();_name.clear();
+    setState((){_teacher=null;_guest=null;_error='';_busy=false;});
+  }
+  Future<void> _submit()async{
+    final api=_api;
+    if(api==null||_busy)return;
+    if(_join?(_code.text.trim().isEmpty||_name.text.trim().isEmpty):_token.text.trim().isEmpty){setState(()=>_error='Vui lòng nhập đầy đủ thông tin.');return;}
+    setState((){_busy=true;_error='';});
+    try{
+      if(_join){
+        final j=await api.join(_code.text,_name.text);
+        if(!mounted){j.identity.clear();return;}
+        _code.clear();_name.clear();setState(()=>_guest=j);
+      }else{
+        final i=await api.authenticateTeacher(_token.text.trim());
+        if(!mounted){i.clear();return;}
+        _token.clear();setState(()=>_teacher=i);
+      }
+    }catch(e){if(mounted)setState(()=>_error=_join&&e is ApiFailure&&e.status==404?'Mã không hợp lệ, hết hạn hoặc phiên đã kết thúc.':message(e));}
+    finally{if(mounted)setState(()=>_busy=false);}
+  }
+  @override Widget build(BuildContext context){
+    if(_teacher!=null)return TeacherHome(api:_api!,identity:_teacher!,logout:_reset);
+    if(_guest!=null)return ParticipantPage(key:ValueKey(_guest!.identity.subjectId),api:_api!,join:_guest!,links:_links!,exit:_reset);
+    return Scaffold(appBar:AppBar(title:const Text('PresentFlow')),body:SafeArea(child:boundedScroll([
+      const Tag('FOCUS CLASSROOM'),
+      heading(_join?'Tham gia lớp học':'Không gian giảng dạy'),
+      muted(_join?'Nhập mã do giảng viên cung cấp. Bạn sẽ vào đúng slide hiện tại.':'Kết nối tài khoản giảng viên đã được cấp quyền.'),
+      if(_api==null||_links==null)Panel(children:[heading('Chưa cấu hình máy chủ'),const Text('Cần cấu hình PF_API_ORIGIN khi build ứng dụng.',key:ValueKey('session-unavailable')),muted('Không sử dụng dữ liệu mô phỏng hoặc tạo phiên giả.')])
+      else Panel(children:[
+        if(_join)...[
+          TextField(key:const ValueKey('join-code'),controller:_code,enabled:!_busy,textCapitalization:TextCapitalization.characters,autocorrect:false,enableSuggestions:false,maxLength:12,decoration:const InputDecoration(labelText:'Mã tham gia')),
+          TextField(key:const ValueKey('display-name'),controller:_name,enabled:!_busy,maxLength:120,decoration:const InputDecoration(labelText:'Tên hiển thị')),
+        ]else...[
+          TextField(key:const ValueKey('access-token'),controller:_token,enabled:!_busy,obscureText:true,autocorrect:false,enableSuggestions:false,decoration:const InputDecoration(labelText:'Access token OIDC')),
+          muted('Kết nối tạm thời bằng token OIDC thật. Đăng nhập qua nhà cung cấp danh tính sẽ được tích hợp sau.')],
+        if(_busy)const LinearProgressIndicator(),
+        FilledButton(onPressed:_busy?null:_submit,child:Text(_join?'Tham gia lớp học':'Kết nối giảng viên')),
+        if(_error.isNotEmpty)notice(_error,error:true),
+        muted('Thông tin xác thực chỉ giữ trong bộ nhớ. Thoát hoặc khởi động lại cần xác thực lại.')]),
+      OutlinedButton(onPressed:_busy?null:(){_token.clear();_code.clear();_name.clear();setState((){_join=!_join;_error='';});},child:Text(_join?'Tôi là giảng viên':'Tôi là sinh viên — Tham gia lớp')),
+    ])));
   }
 }
