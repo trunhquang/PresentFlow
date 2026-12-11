@@ -39,7 +39,7 @@ Widget heading(String value)=>Text(value,style:const TextStyle(fontSize:22,fontW
 Widget muted(String value)=>Text(value,style:const TextStyle(color:pfMuted,height:1.4));
 Widget notice(String value,{bool error=false})=>Semantics(liveRegion:true,child:Text(value,style:TextStyle(color:error?pfError:pfWarning,height:1.4)));
 Widget boundedScroll(List<Widget> children,{String? key})=>LayoutBuilder(builder:(context,box)=>Center(child:ConstrainedBox(
-  constraints:const BoxConstraints(maxWidth:1000),child:ListView(key:key==null?null:ValueKey(key),padding:const EdgeInsets.all(16),children:[for(var i=0;i<children.length;i++)...[if(i>0)const SizedBox(height:12),children[i]]]))));
+  constraints:const BoxConstraints(maxWidth:1000),child:SingleChildScrollView(key:key==null?null:ValueKey(key),padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(var i=0;i<children.length;i++)...[if(i>0)const SizedBox(height:12),children[i]]])))));
 Future<bool> confirm(BuildContext context,String title,String detail,String action)async=>
   await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(title),content:Text(detail),actions:[
     TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Hủy')),
