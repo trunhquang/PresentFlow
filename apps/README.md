@@ -54,3 +54,6 @@ After generating platform wrappers (F001-15), run with --dart-define=PF_API_ORIG
 
 ## Mobile platforms (F001-15)
 Android/iOS wrappers now committed from Flutter 3.50.2. Android debug build: `flutter pub get --enforce-lockfile` and `flutter build apk --debug --dart-define=PF_API_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_ALLOW_DEV_HTTP=true` (adb reverse to local backend; no embedded credentials). Production requires HTTPS and signing. CI device matrix runs real Flutter integration_test on Android emulator. iOS needs macOS/Xcode verification; see docs/implementation/F001-15-mobile-device.md.
+
+### Android CI artifacts
+Independent android-apk job publishes the standalone debug APK before both device jobs. Verify SHA256SUMS and checkout-sha.txt. Separate android-boot-{profile}-diagnostics and android-device-{profile}-evidence artifacts distinguish boot evidence from device integration. A device archive without acceptance.json is diagnostic only. The APK requires a configured local backend via adb reverse; it is not a production distribution build.

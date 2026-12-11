@@ -6,6 +6,7 @@ on:
       - 'contracts/**'
       - 'compose.yaml'
       - '.github/workflows/feature-001-foundation.yml'
+      - '.github/workflows/mobile-device.yml'
   push:
     branches: [main]
     paths:
@@ -13,6 +14,7 @@ on:
       - 'contracts/**'
       - 'compose.yaml'
       - '.github/workflows/feature-001-foundation.yml'
+      - '.github/workflows/mobile-device.yml'
   workflow_dispatch:
 permissions:
   contents: read

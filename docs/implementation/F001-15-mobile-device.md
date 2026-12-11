@@ -13,3 +13,12 @@ Debug artifact configured for emulator/adb reverse localhost:3101, not a public 
 
 ## Product scope
 Product Vision v3 and generalized UI copy applied in this branch. Keep original TicketBox education case and add product workshop on same app/backend. No new organizational tenant model or SSO claim; maintain legacy teacher entitlement names/wire compatibility.
+
+## Recovery after cancelled Android CI (2026-12-11)
+Device run 48700391014 was cancelled. APK build succeeded, both jobs stopped at boot, no APK/device artifacts were uploaded, and original job logs returned 404/BlobNotFound. The root cause is not confirmed. Regression run 48700390832 passed all four jobs at 5e412dc.
+
+The revised workflow separates android-apk from both device jobs. Build checks the APK archive, manifest entry, x86_64 Flutter library, SHA256SUMS and checkout SHA, then immediately publishes the debug APK before either device job starts. Phone/tablet download and validate the identical artifact, smoke-install/launch it, and uninstall before building the integration test app because debug signatures from separate runners may differ. The artifact remains a local-backend debug APK, not a production release.
+
+Boot uses tool/ci/boot-android.sh: inspect runner memory/disk/KVM permissions, require emulator -accel-check success, forced KVM and supported software GPU, fresh API 35 AVD, process monitoring, 360-second polling deadline with individually bounded ADB commands, package manager readiness, display profiles and reverse ports. Upload boot diagnostic artifacts immediately after boot or normal setup/boot failure. Hard runner cancellation can still prevent diagnostics upload. No unaccelerated CPU fallback.
+
+Both Android profiles must pass the actual integration_test with exit zero and the device pass marker, produce eleven named PNGs (including the standalone APK smoke screenshot), metadata and the APK checksum. The verifier writes acceptance.json only after the evidence gate passes. Partial screenshots/logs are diagnostics, not acceptance. Regression CI runs on this revision too. F001-15 remains unchecked and PR stays draft until all gates pass. No physical device or iOS compile claim.

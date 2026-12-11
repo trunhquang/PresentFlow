@@ -48,3 +48,6 @@ PR #14 merged 61542dc; PR CI 48529328837 green. Native teacher/participant route
 
 ## F001-15 — Mobile platform and device acceptance
 PR #15 merged 9c864d9; main CI 48698927029 green. Platform wrappers generated from Flutter 3.50.2, locked integration_test, Android emulator matrix and APK evidence; exact-head device and regression CI pending. Product Vision broadened to all presenters/participants; education remains mandatory case, existing authorization unchanged. iOS source only, no physical-device or native export claim.
+
+### F001-15 recovery gate
+Device run 48700391014 cancelled at boot without artifacts; prior exact-head regression CI 48700390832 passed. Revised independent APK upload, exact-checkout checksum on both profiles, bounded KVM/ADB boot, immediate diagnostic artifacts and strict device screenshot/result gate. New exact-head CI pending; no device acceptance yet.
