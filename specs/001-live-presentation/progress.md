@@ -45,3 +45,6 @@ PR #13 merged fadbec3; PR CI 48522841724 passed. Native Dart VM typed API, crede
 
 ## F001-14 — Flutter Native UI
 PR #14 merged 61542dc; PR CI 48529328837 green. Native teacher/participant routes and real API bindings, host receipt floor and retry, review/mini, note scheduler and released materials. Widget tests and existing real backend VM regressions pending exact CI. Physical device builds and native storage/export remain open.
+
+## F001-15 — Mobile platform and device acceptance
+PR #15 merged 9c864d9; main CI 48698927029 green. Platform wrappers generated from Flutter 3.50.2, locked integration_test, Android emulator matrix and APK evidence; exact-head device and regression CI pending. Product Vision broadened to all presenters/participants; education remains mandatory case, existing authorization unchanged. iOS source only, no physical-device or native export claim.

@@ -51,3 +51,6 @@ Use PresentFlowApi with a trusted HTTPS backend origin, nativeSocketFactory and 
 
 ## Native UI (F001-14)
 After generating platform wrappers (F001-15), run with --dart-define=PF_API_ORIGIN=https://your-configured-api --dart-define=PF_SOCKET_ORIGIN=https://your-configured-api. Local Android emulator uses http://10.0.2.2:3001 and explicit --dart-define=PF_ALLOW_DEV_HTTP=true, requires development cleartext configuration. No default live endpoint. Guest/teacher tokens in memory. See docs/implementation/F001-14-flutter-native-ui.md. Widget fixture is test-only; real backend VM test remains separate.
+
+## Mobile platforms (F001-15)
+Android/iOS wrappers now committed from Flutter 3.50.2. Android debug build: `flutter pub get --enforce-lockfile` and `flutter build apk --debug --dart-define=PF_API_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_ALLOW_DEV_HTTP=true` (adb reverse to local backend; no embedded credentials). Production requires HTTPS and signing. CI device matrix runs real Flutter integration_test on Android emulator. iOS needs macOS/Xcode verification; see docs/implementation/F001-15-mobile-device.md.

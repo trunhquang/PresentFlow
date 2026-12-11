@@ -12,3 +12,7 @@ coverage/
 prototype/web/evidence/
 prototype/web/server.log
 .DS_Store
+
+apps/mobile/evidence-widgets/
+apps/mobile/evidence-device/
+apps/mobile/apk-evidence/

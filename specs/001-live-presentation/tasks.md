@@ -30,8 +30,9 @@ Evidence: PR #4 locked-install CI 48504766903; PR #5 combined CI 48505182561. Fl
 ## Phase 3: Flutter
 - [x] F001-13 Flutter typed HTTP/Socket.IO adapters, auth/session handling, reconnect/release reducer tests.
   Evidence: PR #14 merged 61542dc; PR CI 48529328837 (11 Flutter tests including live native VM integration, 80 API, 7 Web state and all 3 browser flows).
-- [ ] F001-14 Native teacher and participant routes, local review cursor, pinned mini-stage, keyboard-safe collapse, notes and materials.
-- [ ] F001-15 Flutter widget/integration checks at phone/tablet sizes; device logs; no WebView.
+- [x] F001-14 Native teacher and participant routes, local review cursor, pinned mini-stage, keyboard-safe collapse, notes and materials.
+  Evidence: PR #15 merged 9c864d9, CI 48690347304 (17 Flutter tests, 80 API, 7 web state, all 3 browser flows; widget artifact 16476177129).
+- [ ] F001-15 SDK-generated Android/iOS wrappers, debug APK build/install, native Android phone/tablet integration_test, device screenshots/logs; education and non-education workshop; no WebView. iOS compile and physical devices remain separate gates.
 ## Phase 4: acceptance
 - [ ] F001-16 DB transaction tests for jump/skip, backtracking, duplicate receipt, stale concurrent command, ended session.
 - [ ] F001-17 API/socket/asset negative tests for direct ID guessing, wrong role/room, unpublished slides/thumbnails, speaker notes and other learner notes.

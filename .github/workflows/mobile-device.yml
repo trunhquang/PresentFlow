@@ -1,0 +1,163 @@
+name: F001-15 Android device acceptance
+on:
+  pull_request:
+    paths:
+      - 'apps/mobile/**'
+      - 'apps/api/**'
+      - '.github/workflows/mobile-device.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - 'apps/api/**'
+      - '.github/workflows/mobile-device.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android-emulator:
+    name: Android emulator (${{ matrix.profile }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: phone
+            size: 1080x2400
+            density: 440
+          - profile: tablet
+            size: 1600x2560
+            density: 320
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: presentflow_ci
+          POSTGRES_PASSWORD: ephemeral_ci_only
+          POSTGRES_DB: presentflow_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U presentflow_ci -d presentflow_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgresql://presentflow_ci:ephemeral_ci_only@127.0.0.1:5432/presentflow_test
+      PF_MOBILE_WORKSHOP: 'true'
+      PF_ANDROID_EVIDENCE: ${{ github.workspace }}/apps/mobile/evidence-device
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned Flutter SDK
+        run: |
+          git clone --depth 1 --branch 3.50.2 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Android SDK, KVM and locked Flutter dependencies
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod 666 /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | sdkmanager --licenses >/dev/null
+          set -o pipefail
+          sdkmanager --install "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          echo no | avdmanager create avd --name presentflow_ci --package "system-images;android-35;google_apis;x86_64" --force
+          flutter config --no-analytics
+          flutter precache --android
+          cd apps/mobile
+          flutter pub get --enforce-lockfile
+      - name: Build backend
+        working-directory: apps/api
+        run: npm ci --no-fund && npm run build
+      - name: Build standalone debug APK (no credentials embedded)
+        if: matrix.profile == 'phone'
+        working-directory: apps/mobile
+        run: |
+          flutter build apk --debug --dart-define=PF_API_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_SOCKET_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_ALLOW_DEV_HTTP=true
+          mkdir -p "$GITHUB_WORKSPACE/apps/mobile/apk-evidence"
+          cp build/app/outputs/flutter-apk/app-debug.apk apk-evidence/PresentFlow-0.1.0-emulator-debug.apk
+          (cd apk-evidence && sha256sum PresentFlow-0.1.0-emulator-debug.apk > SHA256SUMS)
+      - name: Boot actual Android emulator
+        run: |
+          set -euo pipefail
+          mkdir -p "$PF_ANDROID_EVIDENCE"
+          emulator -avd presentflow_ci -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 240 adb -s emulator-5554 wait-for-device
+          for attempt in $(seq 1 120); do
+            if test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1; then break; fi
+            sleep 2
+          done
+          test "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb -s emulator-5554 shell wm size "${{ matrix.size }}"
+          adb -s emulator-5554 shell wm density "${{ matrix.density }}"
+          adb -s emulator-5554 shell settings put global window_animation_scale 0
+          adb -s emulator-5554 shell settings put global transition_animation_scale 0
+          adb -s emulator-5554 shell settings put global animator_duration_scale 0
+          adb -s emulator-5554 shell settings put secure show_ime_with_hard_keyboard 1
+          adb -s emulator-5554 shell input keyevent 82
+          adb -s emulator-5554 reverse tcp:3101 tcp:3101
+          adb -s emulator-5554 reverse tcp:3102 tcp:3102
+          { adb -s emulator-5554 shell getprop ro.build.version.release; adb -s emulator-5554 shell getprop ro.build.version.sdk; adb -s emulator-5554 shell getprop ro.product.cpu.abi; adb -s emulator-5554 shell wm size; adb -s emulator-5554 shell wm density; flutter --version; } > "$PF_ANDROID_EVIDENCE/device.txt"
+          adb -s emulator-5554 logcat -c
+      - name: Install and launch standalone APK on Android
+        if: matrix.profile == 'phone'
+        run: |
+          adb -s emulator-5554 install -r apps/mobile/apk-evidence/PresentFlow-0.1.0-emulator-debug.apk
+          adb -s emulator-5554 shell am start -W -n vn.presentflow.presentflow_mobile/.MainActivity
+          sleep 4
+          adb -s emulator-5554 shell pidof vn.presentflow.presentflow_mobile
+          adb -s emulator-5554 exec-out screencap -p > "$PF_ANDROID_EVIDENCE/00-installed-apk.png"
+          adb -s emulator-5554 shell am force-stop vn.presentflow.presentflow_mobile
+      - name: Real Android integration_test against Fastify/PostgreSQL/Socket.IO
+        run: |
+          set -euo pipefail
+          export PF_E2E_FIXTURE="$RUNNER_TEMP/android-fixture.json"
+          node apps/api/test-support/presenter-ci.mjs > "$RUNNER_TEMP/pf-device-api.log" 2>&1 &
+          API_PID=$!
+          HANDOFF_PID=""
+          trap 'kill "$API_PID" ${HANDOFF_PID:-} 2>/dev/null || true; rm -f "$PF_E2E_FIXTURE"' EXIT
+          for attempt in $(seq 1 60); do
+            if test -s "$PF_E2E_FIXTURE"; then break; fi
+            sleep 1
+          done
+          test -s "$PF_E2E_FIXTURE"
+          node apps/api/test-support/mobile-device-ci.mjs > "$RUNNER_TEMP/pf-device-handoff.log" 2>&1 &
+          HANDOFF_PID=$!
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3102/fixture -o /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3102/fixture -o /dev/null
+          cd apps/mobile
+          flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d emulator-5554 --dart-define=PF_API_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_SOCKET_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_ALLOW_DEV_HTTP=true --dart-define=PF_NATIVE_TEST_ORIGIN=http://127.0.0.1:3102
+      - name: Collect filtered native device logs
+        if: always()
+        run: |
+          mkdir -p "$PF_ANDROID_EVIDENCE"
+          adb -s emulator-5554 logcat -d -s flutter AndroidRuntime 2>/dev/null | sed -E 's/pfg1_[A-Za-z0-9_-]+/[REDACTED]/g; s/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[REDACTED]/g' > "$PF_ANDROID_EVIDENCE/logcat.txt" || true
+          if test -f "$RUNNER_TEMP/emulator.log"; then cp "$RUNNER_TEMP/emulator.log" "$PF_ANDROID_EVIDENCE/emulator.log"; fi
+          adb -s emulator-5554 emu kill || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-device-${{ matrix.profile }}-evidence
+          path: apps/mobile/evidence-device/
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: matrix.profile == 'phone'
+        with:
+          name: presentflow-android-debug-apk
+          path: apps/mobile/apk-evidence/
+          if-no-files-found: error
+          retention-days: 14
