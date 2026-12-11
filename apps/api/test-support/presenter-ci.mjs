@@ -76,6 +76,22 @@ const other=await seed(foreign.id,'FOREIGN_ROOM','FOREIGN_DECK');
 const mobileWorkshop=process.env.PF_MOBILE_WORKSHOP==='true';
 const notesDeck=await seed(host.id,mobileWorkshop?'Workshop sản phẩm':'Notes Lab',mobileWorkshop?'Product Roadmap Workshop':'Ghi chú & tài liệu',true,undefined,true);
 const {app}=buildServer({pool,auth,joinKey:randomBytes(32),enableRoomSessions:true,enableSlideAssets:true,assetStore:await FileAssetStore.open(root),enableRealtime:true,enablePrivateNotes:true});
+// CI-only response tracing: route labels, status and entitlement boolean.
+// Never log token, user ID, response body, notes, join code or headers.
+if(mobileWorkshop)app.addHook('onSend',async(request,reply,payload)=>{
+  const route=request.routeOptions.url;
+  if(request.method==='GET'&&route==='/v1/auth/me'){
+    let entitlement='unknown';
+    try{
+      const identity=JSON.parse(typeof payload==='string'?payload:Buffer.isBuffer(payload)?payload.toString('utf8'):'null');
+      if(identity?.kind==='user'&&typeof identity.teacherEntitled==='boolean')entitlement=identity.teacherEntitled?'yes':'no';
+    }catch{}
+    console.log('PF_DEVICE_HTTP auth.me status='+reply.statusCode+' presenterEntitled='+entitlement);
+  }else if(request.method==='GET'&&route==='/v1/teacher/workspace'){
+    console.log('PF_DEVICE_HTTP presenter.workspace status='+reply.statusCode);
+  }
+  return payload;
+});
 const origin=await app.listen({host:'127.0.0.1',port:3101});
 await writeFile(fixture,JSON.stringify({host:host.token,foreign:foreign.token,unentitled:unentitled.token,deck,other,notesDeck,origin}),{mode:0o600});
 console.log('Presenter CI fixture ready');

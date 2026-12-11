@@ -38,17 +38,38 @@ Future<void> waitFor(WidgetTester t,bool Function() condition,String label,{int 
 }
 Future<void> seen(WidgetTester t,Finder finder,String label)=>waitFor(t,()=>finder.evaluate().isNotEmpty,label);
 Finder key(String value)=>find.byKey(ValueKey(value));
+bool actionable(WidgetTester t,Finder finder){
+  if(finder.hitTestable().evaluate().isEmpty)return false;
+  final w=t.widget(finder.hitTestable().first);
+  if(w is ButtonStyleButton)return w.onPressed!=null;
+  if(w is IconButton)return w.onPressed!=null;
+  return true;
+}
 Future<void> tap(WidgetTester t,Finder finder,String label)async{
+  // A live Android keyboard can move the button while a gesture is in flight.
+  // Dismiss focus and settle the viewport before sending an actual tap.
+  FocusManager.instance.primaryFocus?.unfocus();
+  await t.pump(const Duration(milliseconds:400));
   await seen(t,finder,label);
   await t.ensureVisible(finder.first);
-  await t.pump(const Duration(milliseconds:200));
-  await waitFor(t,()=>finder.hitTestable().evaluate().isNotEmpty,'visible $label');
+  await t.pump(const Duration(milliseconds:300));
+  await waitFor(t,()=>actionable(t,finder),'enabled and visible $label');
   await t.tap(finder.hitTestable().first);
-  await t.pump(const Duration(milliseconds:200));
+  await t.pump(const Duration(milliseconds:300));
+  print('PF_DEVICE_ACTION: $label');
 }
 Future<void> enter(WidgetTester t,String field,String value)async{
-  final finder=key(field);await seen(t,finder,field);await t.ensureVisible(finder);
-  await t.enterText(finder,value);await t.pump(const Duration(milliseconds:150));
+  final finder=key(field);
+  FocusManager.instance.primaryFocus?.unfocus();
+  await t.pump(const Duration(milliseconds:300));
+  await seen(t,finder,field);
+  await waitFor(t,()=>t.widget<TextField>(finder).enabled!=false,'editable $field');
+  await t.ensureVisible(finder);
+  await t.pump(const Duration(milliseconds:200));
+  await t.enterText(finder,value);
+  await waitFor(t,()=>t.widget<TextField>(finder).controller?.text==value,'input committed $field');
+  // Never print or pass actual input values to expect(), including tokens.
+  print('PF_DEVICE_INPUT: $field committed');
 }
 Future<void> shot(WidgetTester t,String name)async{
   FocusManager.instance.primaryFocus?.unfocus();
@@ -56,8 +77,23 @@ Future<void> shot(WidgetTester t,String name)async{
   await binding.takeScreenshot(name);
 }
 Future<void> login(WidgetTester t,String token)async{
-  await enter(t,'access-token',token);await tap(t,find.text('Kết nối người trình bày'),'connect presenter');
-  await seen(t,find.text('Tải lại danh sách'),'presenter workspace');
+  await enter(t,'access-token',token);
+  await tap(t,find.widgetWithText(FilledButton,'Kết nối người trình bày'),'connect presenter');
+  final workspace=find.text('Tải lại danh sách');
+  try{
+    await seen(t,workspace,'presenter workspace');
+  }catch(_){
+    // Report only known, non-secret UI states. Avoid widget-tree dumps
+    // or credential values in CI logs.
+    final entry=find.byKey(const ValueKey('access-token')).evaluate().isNotEmpty;
+    final denied=find.text('Bạn không có quyền thực hiện thao tác này.').evaluate().isNotEmpty;
+    final unauthorized=find.text('Phiên xác thực không hợp lệ hoặc đã hết hạn.').evaluate().isNotEmpty;
+    final unavailable=find.text('Không thể hoàn tất yêu cầu. Kiểm tra kết nối và thử lại.').evaluate().isNotEmpty;
+    final busy=find.byType(LinearProgressIndicator).evaluate().isNotEmpty;
+    print('PF_DEVICE_LOGIN_STATE: entry=$entry denied=$denied unauthorized=$unauthorized unavailable=$unavailable busy=$busy');
+    rethrow;
+  }
+  print('PF_DEVICE_CHECK: presenter workspace opened');
 }
 Future<void> join(WidgetTester t,String code,String name)async{
   await seen(t,key('join-code'),'join form');await enter(t,'join-code',code);await enter(t,'display-name',name);
@@ -103,14 +139,21 @@ void main(){
     final api=PresentFlowApi(origin,allowDevelopmentHttp:true);
     final host=await api.authenticateTeacher(data['host'] as String);
     Identity? other;
+    var surfaceReady=false;
     try{
+      final w=await api.workspace(host);
+      expect(w.rooms.any((r)=>r.id==deck['room']),true);
+      expect(w.rooms.any((r)=>r.id==workshop['room']),true);
+      print('PF_DEVICE_CHECK: authenticated companion workspace contains both seeded rooms');
       app.main();await t.pump();
-      await binding.convertFlutterSurfaceToImage();await t.pump();
+      await binding.convertFlutterSurfaceToImage();surfaceReady=true;await t.pump();
       await seen(t,find.text('Không gian trình chiếu'),'entry');
       await shot(t,'01-native-entry');
       await enter(t,'access-token',data['unentitled'] as String);
-      await tap(t,find.text('Kết nối người trình bày'),'denied presenter');
+      await tap(t,find.widgetWithText(FilledButton,'Kết nối người trình bày'),'denied presenter');
       await seen(t,find.text('Bạn không có quyền thực hiện thao tác này.'),'denied message');
+      print('PF_DEVICE_CHECK: unentitled presenter denied');
+      await shot(t,'diagnostic-denied-presenter');
       await login(t,data['host'] as String);
       await seen(t,find.text('Lớp SE01'),'education room');
       await shot(t,'02-native-workspace');
@@ -195,6 +238,11 @@ void main(){
       await shot(t,'10-workshop-ended');
       expect(t.takeException(),isNull);
       print('PF_DEVICE_PASS: education and product workshop real native UI, auth, release, realtime, notes, materials, terminal');
+    }catch(_){
+      if(surfaceReady){
+        try{await shot(t,'diagnostic-failure-state');}catch(_){print('PF_DEVICE_DIAGNOSTIC: failure screenshot unavailable');}
+      }
+      rethrow;
     }finally{
       other?.clear();host.clear();api.close();
       await t.pumpWidget(const SizedBox.shrink());await t.pump();

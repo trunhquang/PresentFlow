@@ -66,3 +66,6 @@ At d72ae84: APK artifact 16493860745 uploaded and validated by both profiles; re
 
 ### F001-15 — standalone APK runs, integration harness blocked
 1d82180: regressions 48734619668 PASS; APK 16495238917 verified; both emulators booted, installed and launched the exact standalone app, with MainActivity/PID and screenshot smoke checks PASS. Device workflow 48734619704 failed at integration fixture HTTP request; flutter_test default HTTP mock warning and 16-minute driver timeout. Eager integration binding initialization before testWidgets, binding identity check, bounded real fixture response validation and drive timeout added. Both actual application integration flows still unaccepted.
+
+### F001-15 — integration starts, presenter retry blocked
+2e40553: all regressions PASS, APK 16498147351 and both smoke tests PASS; integration binding and real fixture HTTP 200 confirmed on both. Device test fails at entitled presenter workspace after unentitled denial. Added input commit/keyboard/button state checks, bounded UI action diagnostics, real companion workspace check and safe CI-only API response status logging; no bypass. Acceptance remains pending.

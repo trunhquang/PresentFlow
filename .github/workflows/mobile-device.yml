@@ -247,6 +247,10 @@ jobs:
         timeout-minutes: 2
         run: |
           mkdir -p "$PF_ANDROID_EVIDENCE"
+          if test -f "$RUNNER_TEMP/pf-device-api.log"; then
+            grep -E '^PF_DEVICE_HTTP (auth\.me status=[0-9]{3} presenterEntitled=(yes|no|unknown)|presenter\.workspace status=[0-9]{3})$' "$RUNNER_TEMP/pf-device-api.log" > "$PF_ANDROID_EVIDENCE/fixture-http-status.log" || true
+            cat "$PF_ANDROID_EVIDENCE/fixture-http-status.log"
+          fi
           timeout -k 2s 25s adb -s emulator-5554 logcat -d -s flutter AndroidRuntime 2>/dev/null | sed -E 's/pfg1_[A-Za-z0-9_-]+/[REDACTED]/g; s/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[REDACTED]/g' > "$PF_ANDROID_EVIDENCE/logcat.txt" || true
           {
             date -u
