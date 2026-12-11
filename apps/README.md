@@ -48,3 +48,6 @@ Enable ENABLE_PRIVATE_NOTES_API=true alongside existing participant API flags. O
 
 ## Flutter native client layer (F001-13)
 Use PresentFlowApi with a trusted HTTPS backend origin, nativeSocketFactory and ParticipantController. Dev-only loopback/10.0.2.2 HTTP needs explicit allowDevelopmentHttp. Current shell remains until F001-14; no WebView. Run flutter pub get --enforce-lockfile, flutter analyze, flutter test --exclude-tags native-live. CI runs tagged native VM integration separately against disposable real backend. See docs/implementation/F001-13-flutter-api-realtime.md.
+
+## Native UI (F001-14)
+After generating platform wrappers (F001-15), run with --dart-define=PF_API_ORIGIN=https://your-configured-api --dart-define=PF_SOCKET_ORIGIN=https://your-configured-api. Local Android emulator uses http://10.0.2.2:3001 and explicit --dart-define=PF_ALLOW_DEV_HTTP=true, requires development cleartext configuration. No default live endpoint. Guest/teacher tokens in memory. See docs/implementation/F001-14-flutter-native-ui.md. Widget fixture is test-only; real backend VM test remains separate.

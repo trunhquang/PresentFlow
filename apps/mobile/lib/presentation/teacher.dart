@@ -127,10 +127,10 @@ class _TeacherHomeState extends State<TeacherHome> with WidgetsBindingObserver{
 
 class _HostPage extends StatefulWidget{
   final PresentFlowApi api;final Identity identity;final String sessionId,title;final _Invite? invite;
-  const _HostPage({super.key,required this.api,required this.identity,required this.sessionId,required this.title,this.invite});
+  const _HostPage({required this.api,required this.identity,required this.sessionId,required this.title,this.invite});
   @override State<_HostPage> createState()=>_HostPageState();
 }
-class _HostPageState extends State<HostPage> with WidgetsBindingObserver{
+class _HostPageState extends State<_HostPage> with WidgetsBindingObserver{
   late final HostController _host;
   late final StreamSubscription<void> _sub;
   bool _invite=false,_leaving=false;

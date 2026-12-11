@@ -49,3 +49,6 @@ Web note-only GET/PUT proxy, authenticated, 640 KiB route body limit, all other 
 
 ## F001-13 implementation profile
 Flutter native dart:io typed API to configured HTTPS origin (explicit development loopback/emulator HTTP), existing pinned socket_io_client; no redirects, bounded bytes/timeouts, memory-only scoped credential. Participant controller verifies role DTOs, preserves release set and independent review, uses metadata hints and HTTP reconciliation with lifecycle pause/resume and terminal cleanup. Per-slide draft/retry/conflict store; UI debounce and host command state integration F001-14. No Flutter Web or device deployment claim.
+
+## F001-14 implementation profile
+Flutter native UI uses configured build-time HTTPS origins and existing F001-13 typed clients. Host polls matching snapshot/presenter, retains exact ambiguous command; participant uses actual Socket.IO and scoped HTTP recovery. Notes per-slide memory-only debounce and explicit conflict; materials authorized raster/plain text memory preview only, no native export in this slice. Terminal drops join DTO/private UI, no durable identity. QR/projector/authoring separate; device wrappers/physical keyboard/storage tests F001-15.

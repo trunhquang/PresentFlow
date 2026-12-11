@@ -42,3 +42,6 @@ PR #12 merged b53f181 after green PR CI 48520530422. F001-12 integrates private 
 
 ## F001-13 — Flutter API & Socket.IO
 PR #13 merged fadbec3; PR CI 48522841724 passed. Native Dart VM typed API, credentials, Socket.IO transport, independent release reducer, lifecycle reconciliation and note draft state. Exact-head Flutter tests/live integration pending. Native UI/device wrappers remain F001-14/15.
+
+## F001-14 — Flutter Native UI
+PR #14 merged 61542dc; PR CI 48529328837 green. Native teacher/participant routes and real API bindings, host receipt floor and retry, review/mini, note scheduler and released materials. Widget tests and existing real backend VM regressions pending exact CI. Physical device builds and native storage/export remain open.

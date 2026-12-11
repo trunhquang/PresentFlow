@@ -76,7 +76,7 @@ class _ParticipantPageState extends State<ParticipantPage> with WidgetsBindingOb
       // Preserve an edit's more recent debounce deadline while a save
       // was in flight; never replace an immutable pending write.
       final entry=_notes.open(selected);
-      if(entry.dirty&&entry.conflict==null&&(_due[selected]?.isBefore(now)??true)){
+      if(entry.dirty&&entry.conflict==null&&!(_due[selected]?.isAfter(now)??false)){
         _due[selected]=DateTime.now().add(const Duration(milliseconds:800));
       }
     }catch(e){
@@ -181,7 +181,7 @@ class _NotePanelState extends State<_NotePanel>{
     super.didUpdateWidget(old);
     if(_text.text!=widget.entry.draft)_text.value=TextEditingValue(text:widget.entry.draft,selection:TextSelection.collapsed(offset:widget.entry.draft.length));
   }
-  @override void dispose(){_text.clear();_text.dispose();super.dispose();}
+  @override void dispose(){_text.dispose();super.dispose();}
   @override Widget build(BuildContext context){
     final e=widget.entry;
     if(e.ack==null)return Panel(children:[heading('Ghi chú riêng · Slide ${widget.ordinal}'),

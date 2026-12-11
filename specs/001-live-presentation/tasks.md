@@ -28,7 +28,8 @@ Evidence: PR #4 locked-install CI 48504766903; PR #5 combined CI 48505182561. Fl
 - [x] F001-12 Integrate notes/materials with draft preservation, loading/error/empty states; keyboard/touch/responsive tests.
   Evidence: PR #13 merged fadbec3; CI 48522841724 (80 API tests, 7 Web state tests, 3 Chromium E2E flows, artifact 16393621651).
 ## Phase 3: Flutter
-- [ ] F001-13 Flutter typed HTTP/Socket.IO adapters, auth/session handling, reconnect/release reducer tests.
+- [x] F001-13 Flutter typed HTTP/Socket.IO adapters, auth/session handling, reconnect/release reducer tests.
+  Evidence: PR #14 merged 61542dc; PR CI 48529328837 (11 Flutter tests including live native VM integration, 80 API, 7 Web state and all 3 browser flows).
 - [ ] F001-14 Native teacher and participant routes, local review cursor, pinned mini-stage, keyboard-safe collapse, notes and materials.
 - [ ] F001-15 Flutter widget/integration checks at phone/tablet sizes; device logs; no WebView.
 ## Phase 4: acceptance
