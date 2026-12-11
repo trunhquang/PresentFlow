@@ -116,7 +116,11 @@ jobs:
         run: |
           export PF_BOOT_EVIDENCE="$RUNNER_TEMP/pf-boot-evidence"
           echo "PF_BOOT_EVIDENCE=$PF_BOOT_EVIDENCE" >> "$GITHUB_ENV"
-          mkdir -p "$PF_BOOT_EVIDENCE" "$PF_ANDROID_EVIDENCE"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/pf-android-user"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          echo "ANDROID_USER_HOME=$ANDROID_USER_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          mkdir -p "$PF_BOOT_EVIDENCE" "$PF_ANDROID_EVIDENCE" "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME"
           printf '%s\n' "$PF_DEVICE_PROFILE" "$GITHUB_SHA" "$GITHUB_RUN_ID" > "$PF_BOOT_EVIDENCE/run.txt"
           bash -n apps/mobile/tool/ci/boot-android.sh
       - uses: actions/download-artifact@v4
@@ -158,7 +162,16 @@ jobs:
             yes | sdkmanager --licenses >/dev/null
             set -o pipefail
             sdkmanager --install "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
-            echo no | avdmanager create avd --name presentflow_ci --package "system-images;android-35;google_apis;x86_64" --force
+            printf 'no\n' | avdmanager create avd --name presentflow_ci --package "system-images;android-35;google_apis;x86_64" --abi x86_64 --path "$ANDROID_AVD_HOME/presentflow_ci.avd" --force
+            printf '\nANDROID_HOME=%s\nANDROID_USER_HOME=%s\nANDROID_AVD_HOME=%s\n' "$ANDROID_HOME" "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME"
+            ls -la "$ANDROID_AVD_HOME"
+            test -s "$ANDROID_AVD_HOME/presentflow_ci.ini"
+            test -s "$ANDROID_AVD_HOME/presentflow_ci.avd/config.ini"
+            cat "$ANDROID_AVD_HOME/presentflow_ci.ini"
+            grep -E '^(abi.type|image.sysdir.1|hw.cpu.arch|tag.id)=' "$ANDROID_AVD_HOME/presentflow_ci.avd/config.ini"
+            grep -Fxq "path=$ANDROID_AVD_HOME/presentflow_ci.avd" "$ANDROID_AVD_HOME/presentflow_ci.ini"
+            test -d "$ANDROID_HOME/system-images/android-35/google_apis/x86_64"
+            avdmanager list avd
             flutter config --no-analytics
             flutter precache --android
             cd apps/mobile

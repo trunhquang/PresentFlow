@@ -54,3 +54,6 @@ Device run 48700391014 cancelled at boot without artifacts; prior exact-head reg
 
 ### F001-15 — confirmed QEMU runtime blocker
 At d72ae84: APK artifact 16493860745 uploaded and validated by both profiles; regressions 48727283232 PASS. Device run 48727283228 failed before emulator boot: missing libpulse.so.0 (127), not an established application/KVM failure. Boot diagnostics preserved. Add libpulse0 dependency and rerun both profiles; no device acceptance yet.
+
+### F001-15 — KVM confirmed, AVD discovery
+8288b3d: regression 48729297787 PASS, device run 48729297756 APK artifact 16493173145 verified both profiles, libpulse0 fix PASS, KVM accel-check PASS. Both boot preflights failed before actual emulator start, no AVD enumerated. Use explicit shared AVD home/path, verify generated metadata and collect separate listing logs; exact-head CI pending. No Android integration acceptance yet.

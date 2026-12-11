@@ -35,10 +35,22 @@ trap 'exit 143' TERM
   timeout -k 2s 15s emulator -version
   timeout -k 2s 15s emulator -accel-check
   timeout -k 2s 10s adb version
-  timeout -k 2s 10s emulator -list-avds
 } 2>&1 | tee "$PF_BOOT_EVIDENCE/kvm.txt"
-grep -Eiq 'KVM.*(is installed and usable|is usable)' "$PF_BOOT_EVIDENCE/kvm.txt"
-grep -Fxq presentflow_ci "$PF_BOOT_EVIDENCE/kvm.txt"
+grep -Eiq 'KVM.*(is installed and usable|is usable)' "$PF_BOOT_EVIDENCE/kvm.txt" || { log "KVM acceleration not confirmed"; exit 1; }
+log "KVM acceleration confirmed"
+{
+  printf 'ANDROID_USER_HOME=%s\nANDROID_AVD_HOME=%s\n' "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME"
+  ls -la "$ANDROID_AVD_HOME"
+  test -s "$ANDROID_AVD_HOME/presentflow_ci.ini"
+  test -s "$ANDROID_AVD_HOME/presentflow_ci.avd/config.ini"
+  cat "$ANDROID_AVD_HOME/presentflow_ci.ini"
+  grep -Fxq "path=$ANDROID_AVD_HOME/presentflow_ci.avd" "$ANDROID_AVD_HOME/presentflow_ci.ini"
+  printf 'AVD config verified; enumerating available AVDs\n'
+} 2>&1 | tee "$PF_BOOT_EVIDENCE/avd-config.txt"
+timeout -k 2s 15s emulator -list-avds > "$PF_BOOT_EVIDENCE/avd-list.txt" 2>&1 || { cat "$PF_BOOT_EVIDENCE/avd-list.txt"; log "AVD enumeration failed"; exit 1; }
+cat "$PF_BOOT_EVIDENCE/avd-list.txt"
+tr -d '\r' < "$PF_BOOT_EVIDENCE/avd-list.txt" | grep -Fxq presentflow_ci || { log "Configured AVD not enumerated by emulator"; exit 1; }
+log "AVD presentflow_ci verified"
 timeout -k 2s 20s adb start-server
 log "Starting fresh API 35 AVD: KVM required, software GPU, 2 cores, 3072 MiB"
 nohup emulator -avd presentflow_ci -port 5554 -accel on -no-window \
