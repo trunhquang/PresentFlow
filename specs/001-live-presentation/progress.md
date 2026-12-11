@@ -51,3 +51,6 @@ PR #15 merged 9c864d9; main CI 48698927029 green. Platform wrappers generated fr
 
 ### F001-15 recovery gate
 Device run 48700391014 cancelled at boot without artifacts; prior exact-head regression CI 48700390832 passed. Revised independent APK upload, exact-checkout checksum on both profiles, bounded KVM/ADB boot, immediate diagnostic artifacts and strict device screenshot/result gate. New exact-head CI pending; no device acceptance yet.
+
+### F001-15 — confirmed QEMU runtime blocker
+At d72ae84: APK artifact 16493860745 uploaded and validated by both profiles; regressions 48727283232 PASS. Device run 48727283228 failed before emulator boot: missing libpulse.so.0 (127), not an established application/KVM failure. Boot diagnostics preserved. Add libpulse0 dependency and rerun both profiles; no device acceptance yet.

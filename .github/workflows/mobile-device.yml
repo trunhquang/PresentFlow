@@ -164,6 +164,18 @@ jobs:
             cd apps/mobile
             flutter pub get --enforce-lockfile
           } 2>&1 | tee "$PF_BOOT_EVIDENCE/sdk-setup.log"
+      - name: Install confirmed missing QEMU runtime library
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          {
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends libpulse0
+            dpkg-query -W libpulse0
+            ldconfig -p | grep 'libpulse.so.0'
+            # Diagnostic only: the emulator launcher may set its own library paths.
+            ldd "$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64" || true
+          } 2>&1 | tee "$PF_BOOT_EVIDENCE/qemu-runtime-libraries.txt"
       - name: KVM preflight and bounded Android cold boot
         timeout-minutes: 9
         run: |
