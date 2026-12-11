@@ -31,21 +31,21 @@ export default function TeacherApp(){
   return <main className="signin" id="main">
     <Brand/>
     <section className="panel login-card">
-      <p className="eyebrow">KHÔNG GIAN GIẢNG VIÊN</p>
+      <p className="eyebrow">KHÔNG GIAN NGƯỜI TRÌNH BÀY</p>
       <h1>Bắt đầu buổi học.</h1>
-      <p className="muted">Kết nối bằng access token OIDC đã được cấp quyền giảng viên. Đây là phương thức kết nối tạm thời; đăng nhập qua nhà cung cấp danh tính sẽ được tích hợp sau.</p>
+      <p className="muted">Kết nối bằng access token OIDC đã được cấp quyền người trình bày. Đây là phương thức kết nối tạm thời; đăng nhập qua nhà cung cấp danh tính sẽ được tích hợp sau.</p>
       <form onSubmit={signIn} className="stack">
         <label htmlFor="access-token">Access token</label>
         <input id="access-token" name="accessToken" type="password" autoComplete="off" spellCheck={false} required maxLength={8192} disabled={busy}/>
-        <button className="primary" disabled={busy}>{busy?'Đang xác thực…':'Kết nối giảng viên'}</button>
+        <button className="primary" disabled={busy}>{busy?'Đang xác thực…':'Kết nối người trình bày'}</button>
       </form>
       {error&&<p role="alert" className="error">{error}</p>}
-      <a className="secondary-link" href="/join">Tôi là sinh viên — Tham gia lớp</a>
+      <a className="secondary-link" href="/join">Tôi là người tham gia — Vào phiên</a>
       <p className="muted small">Token chỉ được giữ trong bộ nhớ của tab; không lưu vào URL hoặc localStorage.</p>
     </section>
   </main>;
 }
-function Brand(){return <div className="brand"><span className="mark" aria-hidden="true">PF</span><div><strong>PresentFlow</strong><small>FOCUS CLASSROOM</small></div></div>;}
+function Brand(){return <div className="brand"><span className="mark" aria-hidden="true">PF</span><div><strong>PresentFlow</strong><small>FOCUS PRESENTATION</small></div></div>;}
 function WorkspaceView({token,logout}:{token:string;logout:()=>void}){
   const [data,setData]=useState<Workspace>(empty);
   const [roomId,setRoomId]=useState('');
@@ -98,28 +98,28 @@ function WorkspaceView({token,logout}:{token:string;logout:()=>void}){
   function back(){setActive(null);void reload();}
   return <div className="workspace">
     <a className="skip" href="#main">Bỏ qua điều hướng</a>
-    <aside className="sidebar"><Brand/><nav aria-label="Không gian giảng viên">
-      <p className="eyebrow">GIẢNG VIÊN</p>
+    <aside className="sidebar"><Brand/><nav aria-label="Không gian người trình bày">
+      <p className="eyebrow">NGƯỜI TRÌNH BÀY</p>
       <button aria-current={!active&&section==='dashboard'?'page':undefined} disabled={busy} onClick={()=>{setSection('dashboard');if(active)back();}}>Tổng quan</button>
-      <button aria-current={!active&&section==='rooms'?'page':undefined} disabled={busy} onClick={()=>{setSection('rooms');if(active)back();}}>Phòng học</button>
+      <button aria-current={!active&&section==='rooms'?'page':undefined} disabled={busy} onClick={()=>{setSection('rooms');if(active)back();}}>Phòng</button>
       {active&&<span className="nav-current">Đang trình chiếu</span>}
     </nav><div className="sidebar-bottom"><span className="muted small">Phiên xác thực OIDC</span><button onClick={logout}>Đăng xuất</button></div></aside>
     <main id="main" className="main">
-      <header className="topbar"><div><span className="eyebrow">FOCUS CLASSROOM</span><strong>{active?active.roomName:'Không gian giảng dạy'}</strong></div><span className="pill">Giảng viên</span></header>
+      <header className="topbar"><div><span className="eyebrow">FOCUS PRESENTATION</span><strong>{active?active.roomName:'Không gian trình chiếu'}</strong></div><span className="pill">Người trình bày</span></header>
       {active?<PresenterView key={active.sessionId} token={token} active={active} back={back}/>:<>
-      <div className="heading"><div><h1>{section==='rooms'?'Phòng học':'Không gian giảng dạy'}</h1><p className="muted">Chọn phòng, bài giảng đã duyệt và bắt đầu phiên trực tiếp.</p></div><button disabled={busy||status==='loading'} onClick={()=>void reload()}>Tải lại danh sách</button></div>
+      <div className="heading"><div><h1>{section==='rooms'?'Phòng':'Không gian trình chiếu'}</h1><p className="muted">Chọn phòng, bài trình chiếu đã duyệt và bắt đầu phiên trực tiếp.</p></div><button disabled={busy||status==='loading'} onClick={()=>void reload()}>Tải lại danh sách</button></div>
       {status==='loading'&&<p role="status" className="notice">Đang tải dữ liệu từ máy chủ…</p>}
       {error&&<p role="alert" className="error">{error}</p>}
       {data.limited&&<p className="notice">Danh sách đang giới hạn số mục gần nhất; chưa hỗ trợ phân trang.</p>}
-      <div className="stats"><Stat title="Phòng học" value={data.rooms.length}/><Stat title="Bản bài giảng đã duyệt" value={data.revisions.length}/><Stat title="Phiên đang mở" value={data.sessions.length}/></div>
+      <div className="stats"><Stat title="Phòng" value={data.rooms.length}/><Stat title="Bản bài trình chiếu đã duyệt" value={data.revisions.length}/><Stat title="Phiên đang mở" value={data.sessions.length}/></div>
       <div className="dashboard-grid">
-        <section className="panel stack"><h2>Phòng học</h2>
-          <form onSubmit={createRoom} className="stack"><label htmlFor="room-name">Tên phòng mới</label><input id="room-name" value={name} onChange={e=>setName(e.target.value)} maxLength={120} placeholder="Ví dụ: Lớp SE01" required disabled={!usable}/><button className="primary" disabled={!usable||!name.trim()}>Tạo phòng</button></form>
+        <section className="panel stack"><h2>Phòng</h2>
+          <form onSubmit={createRoom} className="stack"><label htmlFor="room-name">Tên phòng mới</label><input id="room-name" value={name} onChange={e=>setName(e.target.value)} maxLength={120} placeholder="Ví dụ: Workshop sản phẩm" required disabled={!usable}/><button className="primary" disabled={!usable||!name.trim()}>Tạo phòng</button></form>
           <div className="line"/>
           {data.rooms.length===0?<p className="muted">Chưa có phòng được cấp quyền.</p>:<div className="room-list">{data.rooms.map(r=><button key={r.roomId} aria-pressed={r.roomId===roomId} disabled={!usable} onClick={()=>{setRoomId(r.roomId);setRevision('');}}>{r.name}<span aria-hidden="true">›</span></button>)}</div>}
         </section>
-        <div className="stack"><section className="panel stack"><div className="row"><h2>{room?.name??'Chọn phòng'}</h2><span className="pill">Bài giảng</span></div>
-          {revisions.length===0?<p className="muted">Chưa có bản bài giảng đã duyệt trong phòng. Tạo/import và phê duyệt nội dung thuộc Feature 002; hiện cần dữ liệu đã duyệt được cấp từ máy chủ.</p>:<><label htmlFor="revision">Chọn bản bài giảng</label><select id="revision" value={selectedRevision?.revisionId??''} onChange={e=>setRevision(e.target.value)} disabled={!usable}><option value="">Chọn bài giảng…</option>{revisions.map(r=><option key={r.revisionId} value={r.revisionId}>{r.title} — v{r.revision}</option>)}</select><button className="primary" disabled={!usable||!selectedRevision} onClick={()=>void start()}>Bắt đầu trình chiếu</button></>}
+        <div className="stack"><section className="panel stack"><div className="row"><h2>{room?.name??'Chọn phòng'}</h2><span className="pill">Bài trình chiếu</span></div>
+          {revisions.length===0?<p className="muted">Chưa có bản bài trình chiếu đã duyệt trong phòng. Tạo/import và phê duyệt nội dung thuộc Feature 002; hiện cần dữ liệu đã duyệt được cấp từ máy chủ.</p>:<><label htmlFor="revision">Chọn bản bài trình chiếu</label><select id="revision" value={selectedRevision?.revisionId??''} onChange={e=>setRevision(e.target.value)} disabled={!usable}><option value="">Chọn bài trình chiếu…</option>{revisions.map(r=><option key={r.revisionId} value={r.revisionId}>{r.title} — v{r.revision}</option>)}</select><button className="primary" disabled={!usable||!selectedRevision} onClick={()=>void start()}>Bắt đầu trình chiếu</button></>}
         </section><section className="panel stack"><h2>Phiên đang hoạt động</h2>
           {sessions.length===0?<p className="muted">Chưa có phiên đang mở trong phòng này.</p>:sessions.map(s=><div className="session-row" key={s.sessionId}><div><strong>{s.title}</strong><div className="small muted">Đang mở</div></div><button disabled={!usable} onClick={()=>resume(s)}>Tiếp tục phiên</button></div>)}
         </section></div>
@@ -217,18 +217,18 @@ function PresenterView({token,active,back}:{token:string;active:Active;back:()=>
   const statusLabel:Record<SyncState,string>={loading:'Đang đồng bộ',ready:'Đang trình chiếu',offline:'Mất đồng bộ',denied:'Không có quyền',ended:'Đã kết thúc'};
   return <div className="presenter">
     <div className="heading"><div><button className="text-button" onClick={back}>‹ Quay lại phòng</button><h1>{active.title}</h1><div className="row"><span className={'pill '+(state==='ready'?'live':state==='offline'?'warn':'')} role="status">{statusLabel[state]}</span>{data&&<span className="small muted">Sequence {data.sequence}</span>}</div></div><div className="actions"><button onClick={()=>setShowInvite(v=>!v)} aria-expanded={showInvite} disabled={state==='ended'||state==='denied'}>Mời tham gia</button><button onClick={()=>void refresh()} disabled={busy}>Đồng bộ lại</button><button className="danger-button" disabled={!enabled} onClick={()=>setConfirmEnd(true)}>Kết thúc phiên</button></div></div>
-    {showInvite&&state!=='ended'&&state!=='denied'&&<section className="panel stack invitation"><h2>Mời lớp tham gia</h2>{active.invite?<><div className="join-code" data-testid="join-code">{active.invite.code}</div><p className="muted small">Mã có hiệu lực đến {new Date(active.invite.expiresAt).toLocaleString('vi-VN')}.</p><button onClick={()=>void copy()}>Sao chép mã</button><span role="status" className="small">{copyStatus}</span></>:<p className="muted">Mã chỉ được trả khi tạo phiên, không thể đọc lại từ máy chủ. Nếu đã mất mã, cần bắt đầu phiên mới; chức năng cấp lại mã chưa có.</p>}<a className="secondary-link" href="/join" target="_blank" rel="noopener noreferrer">Mở trang tham gia</a><p className="muted small">QR và máy chiếu riêng thuộc Feature 004. Sinh viên mở trang tham gia và nhập mã.</p></section>}
+    {showInvite&&state!=='ended'&&state!=='denied'&&<section className="panel stack invitation"><h2>Mời tham gia</h2>{active.invite?<><div className="join-code" data-testid="join-code">{active.invite.code}</div><p className="muted small">Mã có hiệu lực đến {new Date(active.invite.expiresAt).toLocaleString('vi-VN')}.</p><button onClick={()=>void copy()}>Sao chép mã</button><span role="status" className="small">{copyStatus}</span></>:<p className="muted">Mã chỉ được trả khi tạo phiên, không thể đọc lại từ máy chủ. Nếu đã mất mã, cần bắt đầu phiên mới; chức năng cấp lại mã chưa có.</p>}<a className="secondary-link" href="/join" target="_blank" rel="noopener noreferrer">Mở trang tham gia</a><p className="muted small">QR và máy chiếu riêng thuộc Feature 004. Người tham gia mở trang tham gia và nhập mã.</p></section>}
     {message&&<p className="notice" role="alert">{message}</p>}
     {syncError&&<p className="error" role="alert">{syncError}</p>}
     {pending&&!busy&&state!=='ended'&&state!=='denied'&&<div className="notice row"><span>Lệnh chưa được xác nhận. Giữ nguyên mã lệnh khi thử lại.</span><button onClick={()=>void execute(pending)}>Thử lại lệnh</button></div>}
-    {confirmEnd&&<section className="panel stack" role="alertdialog" aria-label="Xác nhận kết thúc phiên"><h2>Kết thúc phiên học?</h2><p>Sinh viên sẽ không thể tiếp tục lấy nội dung mới hoặc lưu ghi chú. Thao tác này không thể hoàn tác.</p><div className="actions"><button disabled={busy} onClick={()=>setConfirmEnd(false)}>Hủy</button><button className="danger-button" disabled={!enabled} onClick={stop}>Xác nhận kết thúc</button></div></section>}
-    {state==='ended'?<section className="panel stack"><h2>Phiên đã kết thúc</h2><p className="muted">Nội dung phiên không còn được truy cập. Quay lại phòng để bắt đầu phiên mới.</p><button onClick={back}>Về phòng học</button></section>:state==='denied'?<section className="panel"><h2>Không có quyền truy cập phiên</h2><p>Quay lại phòng hoặc đăng nhập lại.</p></section>:data?<div className="presenter-grid">
-      <section className="panel stack outline"><h2>Dàn ý</h2><p className="small muted">Riêng tư · Giảng viên</p>{data.outline.map(s=><button key={s.slideId} className="outline-button" aria-current={s.slideId===data.currentSlide.slideId?'true':undefined} disabled={!enabled||s.slideId===data.currentSlide.slideId} onClick={()=>move('jump',s.slideId)}><span>{s.ordinal}</span><span>{s.title}</span></button>)}</section>
+    {confirmEnd&&<section className="panel stack" role="alertdialog" aria-label="Xác nhận kết thúc phiên"><h2>Kết thúc phiên trình chiếu?</h2><p>Người tham gia sẽ không thể tiếp tục lấy nội dung mới hoặc lưu ghi chú. Thao tác này không thể hoàn tác.</p><div className="actions"><button disabled={busy} onClick={()=>setConfirmEnd(false)}>Hủy</button><button className="danger-button" disabled={!enabled} onClick={stop}>Xác nhận kết thúc</button></div></section>}
+    {state==='ended'?<section className="panel stack"><h2>Phiên đã kết thúc</h2><p className="muted">Nội dung phiên không còn được truy cập. Quay lại phòng để bắt đầu phiên mới.</p><button onClick={back}>Về phòng</button></section>:state==='denied'?<section className="panel"><h2>Không có quyền truy cập phiên</h2><p>Quay lại phòng hoặc đăng nhập lại.</p></section>:data?<div className="presenter-grid">
+      <section className="panel stack outline"><h2>Dàn ý</h2><p className="small muted">Riêng tư · Người trình bày</p>{data.outline.map(s=><button key={s.slideId} className="outline-button" aria-current={s.slideId===data.currentSlide.slideId?'true':undefined} disabled={!enabled||s.slideId===data.currentSlide.slideId} onClick={()=>move('jump',s.slideId)}><span>{s.ordinal}</span><span>{s.title}</span></button>)}</section>
       <div className="stack current-column"><div className="row"><h2>Slide hiện tại</h2><span className={state==='ready'?'pill live':'pill warn'}>{state==='ready'?'LIVE':'Bản gần nhất'}</span></div>
       <SlideStage key={data.currentSlide.slideId} slide={data.currentSlide} token={token} sessionId={id} ordinal={data.outline[position]?.ordinal}/>
       <div className="controls"><button disabled={!enabled||position<=0} onClick={()=>move('previous')}>‹ Trước</button><strong>Slide {position+1} / {data.outline.length}</strong><button className="primary" disabled={!enabled||position>=data.outline.length-1} onClick={()=>move('next')}>Tiếp ›</button></div>
-      <section className="panel stack private"><h2>Ghi chú giảng viên <span className="pill">Riêng tư</span></h2><p className="preserve" data-testid="speaker-notes">{data.speakerNotes||'Chưa có ghi chú.'}</p></section></div>
-      <div className="stack"><section className="panel stack private"><h2>Slide tiếp theo <span className="pill">Riêng tư</span></h2>{data.nextSlide?<div className="next-preview" data-testid="next-preview"><SlideStage key={data.nextSlide.slideId} slide={data.nextSlide} token={token} sessionId={id} compact/></div>:<p className="muted">Hết bài giảng.</p>}</section><section className="panel stack"><h2>Tương tác lớp</h2><p className="muted">Quiz, câu hỏi và phản hồi sẽ được kết nối ở các feature tương tác. Chưa có số liệu giả lập.</p></section></div>
+      <section className="panel stack private"><h2>Ghi chú người trình bày <span className="pill">Riêng tư</span></h2><p className="preserve" data-testid="speaker-notes">{data.speakerNotes||'Chưa có ghi chú.'}</p></section></div>
+      <div className="stack"><section className="panel stack private"><h2>Slide tiếp theo <span className="pill">Riêng tư</span></h2>{data.nextSlide?<div className="next-preview" data-testid="next-preview"><SlideStage key={data.nextSlide.slideId} slide={data.nextSlide} token={token} sessionId={id} compact/></div>:<p className="muted">Hết bài trình chiếu.</p>}</section><section className="panel stack"><h2>Tương tác phiên</h2><p className="muted">Quiz, câu hỏi và phản hồi sẽ được kết nối ở các feature tương tác. Chưa có số liệu giả lập.</p></section></div>
     </div>:<section className="panel"><p role="status">{state==='offline'?'Chưa nhận được dữ liệu. Chọn Đồng bộ lại.':'Đang tải nội dung phiên…'}</p></section>}
   </div>;
 }

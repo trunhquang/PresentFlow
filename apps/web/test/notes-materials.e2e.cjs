@@ -22,7 +22,7 @@ async function join(p,code,name){
   await p.getByLabel('Mã tham gia').fill(code);
   await p.getByLabel('Tên hiển thị').fill(name);
   const pending=p.waitForResponse(r=>new URL(r.url()).pathname==='/api/pf/v1/join'&&r.request().method()==='POST');
-  await p.getByRole('button',{name:'Tham gia lớp học',exact:true}).click();
+  await p.getByRole('button',{name:'Tham gia phiên',exact:true}).click();
   const r=await pending;assert.equal(r.status(),201);const j=await r.json();
   await text(p,'participant-connection','Đã kết nối realtime');return j;
 }
@@ -170,7 +170,7 @@ async function choose(p,n){await p.getByRole('button',{name:'Xem lại slide '+n
     await input(a).focus();await a.getByRole('button',{name:'Mở Mini Live'}).waitFor();
     assert.equal(await a.getByTestId('participant-mini').count(),0);
     await a.getByRole('button',{name:'Mở Mini Live'}).click();await text(a,'participant-mini','Slide 2');
-    await a.getByRole('button',{name:'Go Live — Về bài giảng'}).click();
+    await a.getByRole('button',{name:'Go Live — Về bài trình chiếu'}).click();
     await text(a,'participant-stage','Slide 2');await text(a,'participant-mode','Follow Live');
     assert.equal(await a.getByTestId('note-editor').count(),0);
     // 50k astral characters exceed old 64KiB proxy body limit; exact note route accepts.

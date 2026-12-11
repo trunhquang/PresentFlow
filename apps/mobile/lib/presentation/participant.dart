@@ -106,7 +106,7 @@ class _ParticipantPageState extends State<ParticipantPage> with WidgetsBindingOb
   Future<void> _leave()async{
     if(_leaving||_session.terminal!=null)return;
     _leaving=true;
-    final ok=await confirm(context,'Rời phiên học?',_notes.unsaved?'Còn ghi chú chưa lưu. Rời phiên sẽ bỏ bản nháp chưa được xác nhận.':'Bạn sẽ cần mã tham gia để vào lại với membership mới.','Xác nhận rời phiên');
+    final ok=await confirm(context,'Rời phiên trình chiếu?',_notes.unsaved?'Còn ghi chú chưa lưu. Rời phiên sẽ bỏ bản nháp chưa được xác nhận.':'Bạn sẽ cần mã tham gia để vào lại với membership mới.','Xác nhận rời phiên');
     if(!mounted)return;
     _leaving=false;
     if(ok){_session.leave();widget.exit();}
@@ -114,7 +114,7 @@ class _ParticipantPageState extends State<ParticipantPage> with WidgetsBindingOb
   int _ordinal(Snapshot s,String id)=>s.released.firstWhere((r)=>r.id==id).ordinal;
   @override Widget build(BuildContext context){
     final snap=_session.snapshot,id=_session.selectedId;
-    if(snap==null||id==null)return const Scaffold(body:Center(child:Text('Đang đóng phiên học…')));
+    if(snap==null||id==null)return const Scaffold(body:Center(child:Text('Đang đóng phiên trình chiếu…')));
     final current=snap.current!,review=!_session.following,ordinal=_ordinal(snap,id),liveOrdinal=_ordinal(snap,current.id);
     final keyboard=MediaQuery.viewInsetsOf(context).bottom>0;
     final connection=switch(_session.state){
@@ -132,17 +132,17 @@ class _ParticipantPageState extends State<ParticipantPage> with WidgetsBindingOb
                 Text('Mini Live · Slide $liveOrdinal',key:const ValueKey('mini-ordinal'),style:const TextStyle(fontWeight:FontWeight.w700)),
                 if(!keyboard&&box.maxHeight>=450)TextButton(onPressed:()=>setState(()=>_collapsed=!_collapsed),child:Text(compact?'Mở Mini Live':'Thu gọn'))]),
               if(!compact)Stage(key:ValueKey('mini-${current.id}'),slide:current,ordinal:liveOrdinal,compact:true),
-              FilledButton(onPressed:_goLive,child:const Text('Go Live — Về bài giảng')),
+              FilledButton(onPressed:_goLive,child:const Text('Go Live — Về bài trình chiếu')),
             ]))),
           Expanded(child:boundedScroll([
             Tag(connection,key:const ValueKey('participant-connection'),color:_session.state==LinkState.realtime?pfSuccess:pfWarning),
-            heading(review?'Không gian xem lại':'Theo dõi bài giảng'),
+            heading(review?'Không gian xem lại':'Theo dõi bài trình chiếu'),
             Wrap(spacing:12,runSpacing:4,children:[Tag(review?'Xem lại độc lập':'Follow Live'),Text('Sequence ${snap.seq}',key:const ValueKey('participant-sequence'),style:const TextStyle(color:pfMuted))]),
             OutlinedButton.icon(onPressed:_session.refresh,icon:const Icon(Icons.refresh),label:const Text('Đồng bộ lại')),
             if(!_session.accessReady)notice('Đang hiển thị nội dung đã nhận. Chưa tải nội dung mới cho đến khi đồng bộ quyền truy cập.'),
             Wrap(spacing:6,runSpacing:4,children:[
               for(final t in PersonalTab.values)ChoiceChip(
-                label:Text(switch(t){PersonalTab.slides=>'Bài giảng',PersonalTab.notes=>'Ghi chú',PersonalTab.materials=>'Tài liệu'}),
+                label:Text(switch(t){PersonalTab.slides=>'Bài trình chiếu',PersonalTab.notes=>'Ghi chú',PersonalTab.materials=>'Tài liệu'}),
                 selected:_tab==t,onSelected:(_)=>_open(t))]),
             if(_notes.unsaved)notice('Có ghi chú chưa được xác nhận lưu trong phiên này.'),
             if(_tab==PersonalTab.notes)

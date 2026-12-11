@@ -92,26 +92,26 @@ class _TeacherHomeState extends State<TeacherHome> with WidgetsBindingObserver{
     return Scaffold(
       appBar:AppBar(title:const Text('PresentFlow'),actions:[IconButton(tooltip:'Đăng xuất',onPressed:_busy?null:widget.logout,icon:const Icon(Icons.logout))]),
       bottomNavigationBar:NavigationBar(selectedIndex:_rooms?1:0,onDestinationSelected:(i)=>setState(()=>_rooms=i==1),destinations:const [
-        NavigationDestination(icon:Icon(Icons.dashboard_outlined),label:'Tổng quan'),NavigationDestination(icon:Icon(Icons.meeting_room_outlined),label:'Phòng học')]),
+        NavigationDestination(icon:Icon(Icons.dashboard_outlined),label:'Tổng quan'),NavigationDestination(icon:Icon(Icons.meeting_room_outlined),label:'Phòng')]),
       body:SafeArea(child:boundedScroll([
-        const Tag('FOCUS CLASSROOM · GIẢNG VIÊN'),heading(_rooms?'Phòng học':'Không gian giảng dạy'),
-        muted('Chọn phòng và bài giảng đã duyệt để bắt đầu phiên.'),
+        const Tag('FOCUS PRESENTATION · NGƯỜI TRÌNH BÀY'),heading(_rooms?'Phòng':'Không gian trình chiếu'),
+        muted('Chọn phòng và bài trình chiếu đã duyệt để bắt đầu phiên.'),
         OutlinedButton.icon(onPressed:_busy||_loading?null:()=>_reload(),icon:const Icon(Icons.refresh),label:const Text('Tải lại danh sách')),
         if(_loading)const LinearProgressIndicator(),
         if(_error.isNotEmpty)notice(_error,error:true),
         if(w!=null)...[
           if(w.limited)notice('Danh sách giới hạn các mục gần nhất.'),
           if(!_rooms)Panel(children:[heading('Tổng quan'),Wrap(spacing:16,runSpacing:12,children:[
-            _stat('Phòng học',w.rooms.length),_stat('Bản đã duyệt',w.revisions.length),_stat('Phiên đang mở',w.sessions.length)])]),
-          Panel(children:[heading('Phòng học'),
-            TextField(key:const ValueKey('room-name'),controller:_name,enabled:enabled,maxLength:120,decoration:const InputDecoration(labelText:'Tên phòng mới',hintText:'Ví dụ: Lớp SE01')),
+            _stat('Phòng',w.rooms.length),_stat('Bản đã duyệt',w.revisions.length),_stat('Phiên đang mở',w.sessions.length)])]),
+          Panel(children:[heading('Phòng'),
+            TextField(key:const ValueKey('room-name'),controller:_name,enabled:enabled,maxLength:120,decoration:const InputDecoration(labelText:'Tên phòng mới',hintText:'Ví dụ: Workshop sản phẩm')),
             FilledButton(onPressed:enabled?_create:null,child:const Text('Tạo phòng')),
             if(w.rooms.isEmpty)muted('Chưa có phòng được cấp quyền.'),
             for(final r in w.rooms)OutlinedButton(
               key:ValueKey('room-${r.id}'),style:r.id==room?OutlinedButton.styleFrom(backgroundColor:const Color(0xFFE9EFFF)):null,
               onPressed:enabled?()=>setState((){_room=r.id;_revision=null;}):null,child:Text(r.name))]),
-          if(room!=null)Panel(children:[heading('Bài giảng đã duyệt'),
-            if(revisions.isEmpty)muted('Chưa có bản bài giảng đã duyệt. Tạo/import và phê duyệt thuộc Feature 002.'),
+          if(room!=null)Panel(children:[heading('Bài trình chiếu đã duyệt'),
+            if(revisions.isEmpty)muted('Chưa có bản bài trình chiếu đã duyệt. Tạo/import và phê duyệt thuộc Feature 002.'),
             for(final r in revisions)OutlinedButton(key:ValueKey('revision-${r.id}'),
               style:_revision==r.id?OutlinedButton.styleFrom(backgroundColor:const Color(0xFFE9EFFF)):null,
               onPressed:enabled?()=>setState(()=>_revision=r.id):null,child:Text('${r.title} — v${r.version}')),
@@ -155,7 +155,7 @@ class _HostPageState extends State<_HostPage> with WidgetsBindingObserver{
     WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)Navigator.of(context).pop();});
   }
   Future<void> _end()async{
-    if(await confirm(context,'Kết thúc phiên học?','Sinh viên sẽ không thể tiếp tục truy cập tài liệu hoặc lưu ghi chú. Không thể hoàn tác.','Xác nhận kết thúc')&&mounted)await _host.end();
+    if(await confirm(context,'Kết thúc phiên trình chiếu?','Người tham gia sẽ không thể tiếp tục truy cập tài liệu hoặc lưu ghi chú. Không thể hoàn tác.','Xác nhận kết thúc')&&mounted)await _host.end();
   }
   Future<void> _copy()async{
     final code=widget.invite?.code;if(code==null)return;
@@ -172,7 +172,7 @@ class _HostPageState extends State<_HostPage> with WidgetsBindingObserver{
       appBar:AppBar(leading:IconButton(tooltip:'Quay lại phòng',onPressed:_back,icon:const Icon(Icons.arrow_back)),title:const Text('Presenter')),
       body:SafeArea(child:boundedScroll([
         heading(widget.title),Tag(label,color:state==HostState.ready?pfSuccess:pfWarning),
-        if(_host.terminal)...[Panel(children:[heading(label),muted('Nội dung riêng đã được loại khỏi màn hình.'),FilledButton(onPressed:_back,child:const Text('Về phòng học'))])]
+        if(_host.terminal)...[Panel(children:[heading(label),muted('Nội dung riêng đã được loại khỏi màn hình.'),FilledButton(onPressed:_back,child:const Text('Về phòng'))])]
         else...[
           Wrap(spacing:8,runSpacing:8,children:[
             OutlinedButton(onPressed:()=>setState(()=>_invite=!_invite),child:const Text('Mời tham gia')),
@@ -183,7 +183,7 @@ class _HostPageState extends State<_HostPage> with WidgetsBindingObserver{
             else if(!DateTime.now().isBefore(widget.invite!.expiresAt))notice('Mã đã hết hạn.')
             else...[SelectableText(widget.invite!.code,key:const ValueKey('host-join-code'),style:const TextStyle(fontSize:26,letterSpacing:2,fontWeight:FontWeight.w700,color:pfBlue)),
               muted('Có hiệu lực đến ${widget.invite!.expiresAt.toLocal()}.'),OutlinedButton.icon(onPressed:_copy,icon:const Icon(Icons.copy),label:const Text('Sao chép mã'))],
-            muted('Sinh viên nhập mã ở màn hình tham gia. QR và máy chiếu riêng thuộc Feature 004.')]),
+            muted('Người tham gia nhập mã ở màn hình tham gia. QR và máy chiếu riêng thuộc Feature 004.')]),
           if(_host.error.isNotEmpty)notice(codeMessage(_host.error)),
           if(_host.pending!=null&&!_host.busy)FilledButton(onPressed:_host.retry,child:const Text('Thử lại lệnh')),
           if(_host.busy||state==HostState.loading)const LinearProgressIndicator(),
@@ -195,8 +195,8 @@ class _HostPageState extends State<_HostPage> with WidgetsBindingObserver{
               OutlinedButton(onPressed:enabled&&index>0?()=>_host.move(Move.previous):null,child:const Text('‹ Trước')),
               Text('Slide ${index+1} / ${p.outline.length}'),
               FilledButton(onPressed:enabled&&index<p.outline.length-1?()=>_host.move(Move.next):null,child:const Text('Tiếp ›'))]),
-            Panel(children:[heading('Ghi chú giảng viên'),const Tag('Riêng tư'),Text(p.speakerNotes.isEmpty?'Chưa có ghi chú.':p.speakerNotes,key:const ValueKey('speaker-notes'))]),
-            Panel(children:[heading('Slide tiếp theo'),const Tag('Riêng tư'),if(p.next!=null)Stage(slide:p.next!,compact:true)else muted('Hết bài giảng.')]),
+            Panel(children:[heading('Ghi chú người trình bày'),const Tag('Riêng tư'),Text(p.speakerNotes.isEmpty?'Chưa có ghi chú.':p.speakerNotes,key:const ValueKey('speaker-notes'))]),
+            Panel(children:[heading('Slide tiếp theo'),const Tag('Riêng tư'),if(p.next!=null)Stage(slide:p.next!,compact:true)else muted('Hết bài trình chiếu.')]),
             Panel(children:[heading('Dàn ý'),for(final s in p.outline)OutlinedButton(key:ValueKey('jump-${s.id}'),onPressed:enabled&&s.id!=p.current.id?()=>_host.move(Move.jump,target:s.id):null,child:Text('${s.ordinal}. ${s.title}'))]),
             if(p.current.assets.length>1)Panel(children:[heading('Tài nguyên slide'),for(final id in p.current.assets.skip(1))ExpansionTile(title:Text('Tài nguyên ${p.current.assets.indexOf(id)+1}'),children:[if(state==HostState.ready)AssetView(key:ValueKey(id),load:()=>_asset(id))])]),
             muted('Quiz, câu hỏi và phản hồi sẽ được kết nối ở các feature tương ứng.'),

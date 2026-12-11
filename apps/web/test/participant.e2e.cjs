@@ -48,7 +48,7 @@ async function join(p,code,name){
   await p.getByLabel('Mã tham gia').fill(code);
   await p.getByLabel('Tên hiển thị').fill(name);
   const pending=p.waitForResponse(r=>new URL(r.url()).pathname==='/api/pf/v1/join'&&r.request().method()==='POST');
-  await p.getByRole('button',{name:'Tham gia lớp học',exact:true}).click();
+  await p.getByRole('button',{name:'Tham gia phiên',exact:true}).click();
   const r=await pending;assert.equal(r.status(),201);
   const joined=await r.json();assert.equal(joined.role,'participant');
   await connected(p);await p.getByTestId('participant-stage').waitFor();
@@ -79,9 +79,9 @@ async function hint(o,id,n,kind='session.changed'){
     const oa=observe(a),ob=observe(b),oc2=observe(c),oo=observe(outside),os=observe(same);
     await host.goto(origin);
     await host.getByLabel('Access token').fill(fixture.host);
-    await host.getByRole('button',{name:'Kết nối giảng viên'}).click();
+    await host.getByRole('button',{name:'Kết nối người trình bày'}).click();
     await host.getByRole('button',{name:'Lớp SE01'}).click();
-    await host.getByLabel('Chọn bản bài giảng').selectOption(fixture.deck.revision);
+    await host.getByLabel('Chọn bản bài trình chiếu').selectOption(fixture.deck.revision);
     await host.getByRole('button',{name:'Bắt đầu trình chiếu'}).click();
     await host.getByTestId('current-stage').waitFor();
     await host.getByRole('button',{name:'Mời tham gia'}).click();
@@ -89,7 +89,7 @@ async function hint(o,id,n,kind='session.changed'){
     await a.goto(origin+'/join');await shot(a,'01-join');
     await a.getByLabel('Mã tham gia').fill('AAAAAAAAAAAA');
     await a.getByLabel('Tên hiển thị').fill('Synthetic A');
-    await a.getByRole('button',{name:'Tham gia lớp học',exact:true}).click();
+    await a.getByRole('button',{name:'Tham gia phiên',exact:true}).click();
     await a.getByTestId('join-error').waitFor();await shot(a,'02-invalid-code');
     assert.ok((await a.getByTestId('join-error').textContent()).includes('không hợp lệ'));
     const ja=await join(a,code,'Synthetic A'),id=ja.sessionId,endpoint='/v1/sessions/'+id;
@@ -136,7 +136,7 @@ async function hint(o,id,n,kind='session.changed'){
     }
     await a.getByRole('button',{name:'Thu gọn',exact:true}).click();
     assert.equal(await a.getByTestId('participant-mini').count(),0);
-    await a.getByRole('button',{name:'Go Live — Về bài giảng'}).waitFor();
+    await a.getByRole('button',{name:'Go Live — Về bài trình chiếu'}).waitFor();
     await shot(a,'06-mini-collapsed-mobile');
     await a.getByRole('button',{name:'Mở Mini Live'}).click();await mini(a,7);
     // Independent review survives losing both HTTP and the real WebSocket.
@@ -172,7 +172,7 @@ async function hint(o,id,n,kind='session.changed'){
     }finally{unblock();}
     await sequence(a,4);await mini(a,7);await stage(a,1);
     await a.unroute(routePattern);
-    await a.getByRole('button',{name:'Go Live — Về bài giảng'}).click();
+    await a.getByRole('button',{name:'Go Live — Về bài trình chiếu'}).click();
     await stage(a,7);assert.equal(await a.getByTestId('participant-mode').textContent(),'Follow Live');
     assert.equal(await a.getByTestId('participant-mini').count(),0);
     const jc=await join(c,code,'Synthetic C');await stage(c,7);await release(c,[1,2,7]);await sequence(c,4);
@@ -199,7 +199,7 @@ async function hint(o,id,n,kind='session.changed'){
     assert.equal(stopped.status,200);
     for(const p of [a,c]){
       await p.getByTestId('participant-terminal').waitFor();
-      assert.ok((await p.getByTestId('participant-terminal').textContent()).includes('Phiên học đã kết thúc'));
+      assert.ok((await p.getByTestId('participant-terminal').textContent()).includes('Phiên trình chiếu đã kết thúc'));
       assert.equal(await p.getByTestId('participant-stage').count(),0);assert.equal(await p.getByTestId('participant-mini').count(),0);
       assert.equal(await p.evaluate(()=>localStorage.length+sessionStorage.length),0);
     }
