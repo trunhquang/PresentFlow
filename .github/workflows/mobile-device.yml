@@ -95,17 +95,6 @@ jobs:
             size: 1600x1920
             density: 320
     env:
-          POSTGRES_USER: presentflow_ci
-          POSTGRES_PASSWORD: ephemeral_ci_only
-          POSTGRES_DB: presentflow_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U presentflow_ci -d presentflow_test"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 15
-    env:
       PF_ANDROID_EVIDENCE: ${{ github.workspace }}/apps/mobile/evidence-input
       PF_DEVICE_PROFILE: ${{ matrix.profile }}
       PF_EMULATOR_SIZE: ${{ matrix.size }}
