@@ -14,7 +14,8 @@ class PresentFlowApp extends StatelessWidget{
   final PresentFlowApi? api;
   final LinkFactory? links;
   final String? testFontFamily;
-  const PresentFlowApp({super.key,this.api,this.links,this.testFontFamily});
+  final bool enableAuthoring;
+  const PresentFlowApp({super.key,this.api,this.links,this.testFontFamily,this.enableAuthoring=const bool.fromEnvironment('PF_NATIVE_AUTHORING_ENABLED')});
   @override Widget build(BuildContext context)=>MaterialApp(
     title:'PresentFlow',debugShowCheckedModeBanner:false,
     theme:ThemeData(useMaterial3:true,fontFamily:testFontFamily,colorScheme:ColorScheme.fromSeed(seedColor:pfBlue).copyWith(primary:pfBlue,surface:Colors.white),scaffoldBackgroundColor:pfCanvas,
@@ -23,11 +24,12 @@ class PresentFlowApp extends StatelessWidget{
       filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(minimumSize:const Size(44,48))),
       outlinedButtonTheme:OutlinedButtonThemeData(style:OutlinedButton.styleFrom(minimumSize:const Size(44,48))),
       textButtonTheme:TextButtonThemeData(style:TextButton.styleFrom(minimumSize:const Size(44,48)))),
-    home:_Entry(api:api,links:links));
+    home:_Entry(api:api,links:links,enableAuthoring:enableAuthoring));
 }
 class _Entry extends StatefulWidget{
   final PresentFlowApi? api;final LinkFactory? links;
-  const _Entry({this.api,this.links});
+  final bool enableAuthoring;
+  const _Entry({this.api,this.links,required this.enableAuthoring});
   @override State<_Entry> createState()=>_EntryState();
 }
 class _EntryState extends State<_Entry>{
@@ -79,7 +81,7 @@ class _EntryState extends State<_Entry>{
     finally{if(mounted)setState(()=>_busy=false);}
   }
   @override Widget build(BuildContext context){
-    if(_teacher!=null)return TeacherHome(api:_api!,identity:_teacher!,logout:_reset);
+    if(_teacher!=null)return TeacherHome(api:_api!,identity:_teacher!,logout:_reset,enableAuthoring:widget.enableAuthoring);
     if(_guest!=null)return ParticipantPage(key:ValueKey(_guest!.identity.subjectId),api:_api!,join:_guest!,links:_links!,exit:_reset,onTerminal:(reason){
       _guest?.identity.clear();setState((){_guest=null;_terminal=reason;});
     });

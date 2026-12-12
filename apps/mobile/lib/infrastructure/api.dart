@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import '../domain/models.dart';
+import '../domain/authoring.dart';
 
 class ApiFailure implements Exception {
   final int status;
@@ -134,6 +135,44 @@ class PresentFlowApi {
     final n=Note.parse(await _json('PUT',_session(i,session,'slides/${uuid(slide)}/note',participant:true),identity:i,body:write.json));
     if(n.body!=write.body||n.version!=write.expectedVersion+1)invalid();
     return n;
+  }
+  Future<DraftPage> draftPage(Identity i,String room,{String? cursor})async{
+    _teacher(i);return DraftPage.parse(await _json('GET','/v1/rooms/'+uuid(room)+'/decks'+(cursor==null?'':'?cursor='+uuid(cursor)),identity:i),room);
+  }
+  Future<DraftView> createDraft(Identity i,String room,String title)async{
+    _teacher(i);if(!draftTitleValid(title))throw const ApiFailure(422,'INVALID_INPUT');
+    final d=DraftView.parse(await _json('POST','/v1/rooms/'+uuid(room)+'/decks',identity:i,body:{'title':title},status:201),room);
+    if(d.meta.version!=1||d.meta.revision!=1||d.meta.approved||d.meta.source!=null||d.slides.isNotEmpty||d.meta.title!=title)invalid();
+    return d;
+  }
+  Future<DraftView> draft(Identity i,String room,String id)async{
+    _teacher(i);return DraftView.parse(await _json('GET','/v1/drafts/'+uuid(id),identity:i),uuid(room),expectedId:id);
+  }
+  Future<DraftView> saveDraft(Identity i,DraftEdit edit)async{
+    _teacher(i);if(!edit.valid||edit.base.meta.approved)throw const ApiFailure(422,'INVALID_INPUT');
+    if(utf8.encode(jsonEncode(edit.json)).length>12*1024*1024)throw const ApiFailure(413,'PAYLOAD_TOO_LARGE');
+    final m=edit.base.meta;
+    return DraftView.parse(await _json('PUT','/v1/drafts/'+uuid(m.id),identity:i,body:edit.json),m.roomId,expectedId:m.id);
+  }
+  Future<DraftView> approveDraft(Identity i,DraftView base)async{
+    _teacher(i);final m=base.meta;
+    final d=DraftView.parse(await _json('POST','/v1/drafts/'+uuid(m.id)+'/approve',identity:i,body:{'expectedDraftVersion':m.version}),m.roomId,expectedId:m.id);
+    if(!m.same(d.meta)||!d.meta.approved||d.meta.version!=m.version||d.meta.title!=m.title||
+      jsonEncode(d.slides.map((s)=>s.json).toList())!=jsonEncode(base.slides.map((s)=>s.json).toList()))invalid();
+    return d;
+  }
+  Future<DraftView> cloneDraft(Identity i,DraftView base)async{
+    _teacher(i);final m=base.meta;
+    final d=DraftView.parse(await _json('POST','/v1/drafts/'+uuid(m.id)+'/clone',identity:i,body:{'expectedDraftVersion':m.version},status:201),m.roomId);
+    final old=base.slides.map((s)=>s.id).toSet();
+    if(d.meta.id==m.id||d.meta.deckId!=m.deckId||d.meta.source!=m.id||d.meta.revision<=m.revision||d.meta.approved||d.meta.version!=1||d.meta.title!=m.title||
+      d.slides.any((s)=>old.contains(s.id))||jsonEncode(d.slides.map((s)=>s.withId(null).json).toList())!=jsonEncode(base.slides.map((s)=>s.withId(null).json).toList()))invalid();
+    return d;
+  }
+  Future<void> deleteDraft(Identity i,DraftView base)async{
+    _teacher(i);final m=base.meta;
+    final w=await _send('DELETE','/v1/drafts/'+uuid(m.id),identity:i,body:{'expectedDraftVersion':m.version});
+    if(w.status!=204||w.bytes.isNotEmpty)invalid();
   }
   Future<AssetBytes> asset(Identity i,String session,String id)async{
     final w=await _send('GET',_session(i,session,'assets/${uuid(id)}'),identity:i,limit:_maxAsset);
