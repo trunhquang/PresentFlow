@@ -48,7 +48,7 @@ class MainActivity : FlutterActivity() {
                     cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
                 } ?: throw IllegalArgumentException()
                 if (!name.endsWith(".pptx", ignoreCase = true)) throw IllegalArgumentException()
-                bytes = contentResolver.openInputStream(uri)?.use { stream ->
+                val selected = contentResolver.openInputStream(uri)?.use { stream ->
                     val out = ByteArrayOutputStream()
                     val buf = ByteArray(65536)
                     while (true) {
@@ -59,7 +59,8 @@ class MainActivity : FlutterActivity() {
                     }
                     out.toByteArray()
                 } ?: throw IllegalArgumentException()
-                if (bytes == null || bytes.isEmpty()) throw IllegalArgumentException()
+                if (selected.isEmpty()) throw IllegalArgumentException()
+                bytes = selected
             } catch (_: SizeLimit) { code = "PAYLOAD_TOO_LARGE" }
             catch (_: Exception) { code = "INVALID_INPUT" }
             runOnUiThread {

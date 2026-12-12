@@ -34,19 +34,21 @@ export function registerImportRoutes(app:FastifyInstance,service:AuthoringServic
       const params=request.params as Params;
       await service.prepareImport(p,params.revisionId,version);
       if(active)throw new AuthError(429,'IMPORT_BUSY');
+      if(request.raw.destroyed)throw new AuthError(503,'CONNECTION_LOST');
       active=true;versions.set(request,version);
       // Keep the worker slot until its promise settles, even after client disconnect.
       // If body parsing fails/aborts, the route handler will never run.
       let handling=false;
-      started.set(request,()=>{handling=true;});
-      const release=()=>{if(!handling&&versions.has(request)){active=false;versions.delete(request);}};
+      const deadline=setTimeout(()=>{if(!handling)request.raw.destroy();},20000);deadline.unref();
+      started.set(request,()=>{handling=true;clearTimeout(deadline);});
+      const release=()=>{clearTimeout(deadline);if(!handling&&versions.has(request)){active=false;versions.delete(request);}};
       reply.raw.once('close',release);
       request.raw.once('aborted',release);
     }else if(['POST','DELETE'].includes(request.method)&&!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type']??''))throw new AuthError(415,'UNSUPPORTED_MEDIA_TYPE');
   });
   const started=new WeakMap<FastifyRequest,()=>void>();
   app.setErrorHandler((error,request,reply)=>{
-    if(versions.has(request)){active=false;versions.delete(request);}
+    if(versions.has(request)){started.get(request)?.();active=false;versions.delete(request);}
     const status=typeof error==='object'&&error!==null&&'statusCode' in error?error.statusCode:undefined;
     const e=error instanceof AuthError?error:status===413?new AuthError(413,'PAYLOAD_TOO_LARGE'):status===415?new AuthError(415,'UNSUPPORTED_MEDIA_TYPE'):status===400?invalid():new AuthError(503,'SERVICE_UNAVAILABLE');
     if(e.status===401)reply.header('WWW-Authenticate','Bearer');

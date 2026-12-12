@@ -64,7 +64,10 @@ jobs:
       - run: npm ci --no-fund
       - run: npm run lint
       - run: npm run typecheck
-      - name: Real PostgreSQL tests, transaction and security acceptance
+      - name: Start isolated real PPTX broker for import API acceptance
+        working-directory: .
+        run: bash services/pptx-worker/start-broker-ci.sh
+      - name: Real PostgreSQL tests, transaction, security and PPTX import acceptance
         env:
           PF_TRANSACTION_EVIDENCE_DIR: ${{ runner.temp }}/pf-transaction-evidence
           PF_TRANSACTION_CHECKOUT: ${{ github.sha }}
@@ -74,6 +77,8 @@ jobs:
           PF_AUTHORING_CHECKOUT: ${{ github.sha }}
           PF_DRAFT_API_EVIDENCE_DIR: ${{ runner.temp }}/pf-draft-api-evidence
           PF_DRAFT_API_CHECKOUT: ${{ github.sha }}
+          PF_PPTX_IMPORT_EVIDENCE: ${{ runner.temp }}/pf-import-api-evidence
+          PF_PPTX_IMPORT_CHECKOUT: ${{ github.sha }}
         run: |
           set -euo pipefail
           test -n "$TEST_DATABASE_URL"
@@ -86,6 +91,15 @@ jobs:
           node --input-type=module -e 'import fs from "node:fs"; import assert from "node:assert/strict"; const x=JSON.parse(fs.readFileSync(process.env.PF_AUTHORING_EVIDENCE_DIR+"/authoring-schema-acceptance.json","utf8")); assert.equal(x.status,"PASS"); assert.equal(x.feature,"F002-02"); assert.equal(x.checkout,process.env.PF_AUTHORING_CHECKOUT); assert.equal(x.migration,"006_authoring_schema.sql"); assert.equal(x.caseCount,8); assert.deepEqual(x.cases.map(c=>[c.id,c.status]),Array.from({length:8},(_,i)=>["AS-"+String(i+1).padStart(2,"0"),"PASS"])); assert.deepEqual(x.lockProofs.map(p=>[p.caseId,p.observedBlocked,p.secondRowCount]),[["AS-05",true,0],["AS-06-edit-first",true,0],["AS-06-approve-first",true,0]]); assert.equal(x.legacyUpgradeVerified,true); assert.equal(x.liveRevisionPinned,true); assert.equal(x.authoringRoutesExposed,false); console.log("PF_AUTHORING_SCHEMA_EVIDENCE_VERIFIED");'
           test -s "$PF_DRAFT_API_EVIDENCE_DIR/draft-api-acceptance.json"
           node --input-type=module -e 'import fs from "node:fs"; import assert from "node:assert/strict"; const x=JSON.parse(fs.readFileSync(process.env.PF_DRAFT_API_EVIDENCE_DIR+"/draft-api-acceptance.json","utf8")); assert.equal(x.status,"PASS"); assert.equal(x.feature,"F002-03"); assert.equal(x.checkout,process.env.PF_DRAFT_API_CHECKOUT); assert.equal(x.caseCount,12); assert.deepEqual(x.cases.map(c=>[c.id,c.status]),Array.from({length:12},(_,i)=>["AC-"+String(i+1).padStart(2,"0"),"PASS"])); assert.deepEqual(x.lockProofs.map(p=>[p.caseId,p.observedWaiters,p.statuses]),[["AC-06",2,[200,409]],["AC-07",2,[200,409]],["AC-09",2,[201,201]],["AC-12",1,[404]]]); assert.ok(x.httpAllowed>=40&&x.httpDenied>=50); assert.equal(x.atomicRollbackVerified,true); assert.equal(x.liveRevisionPinned,true); assert.equal(x.assetSafetyVerified,true); assert.equal(x.routeOnlyLimitBytes,12*1024*1024); console.log("PF_DRAFT_API_EVIDENCE_VERIFIED");'
+          test -s "$PF_PPTX_IMPORT_EVIDENCE/pptx-import-api-acceptance.json"
+          node --input-type=module -e 'import fs from "node:fs"; import assert from "node:assert/strict"; const x=JSON.parse(fs.readFileSync(process.env.PF_PPTX_IMPORT_EVIDENCE+"/pptx-import-api-acceptance.json","utf8")); assert.equal(x.status,"PASS"); assert.equal(x.feature,"F002-07"); assert.equal(x.checkout,process.env.PF_PPTX_IMPORT_CHECKOUT); assert.equal(x.caseCount,13); assert.deepEqual(x.cases.map(c=>[c.id,c.status]),Array.from({length:13},(_,i)=>["PI-"+String(i+1).padStart(2,"0"),"PASS"])); assert.ok(x.realWorker&&x.parseCalls>=10&&x.expiredCandidatePruned&&x.atomicRollback&&x.liveRevisionPinned); assert.equal(x.originalZipStored,false); assert.equal(x.remainingCandidates,0); console.log("PF_PPTX_IMPORT_API_EVIDENCE_VERIFIED");'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f002-07-pptx-import-api-evidence
+          path: ${{ runner.temp }}/pf-import-api-evidence/
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: f002-03-draft-api-acceptance
@@ -242,6 +256,8 @@ jobs:
       NEXT_TELEMETRY_DISABLED: '1'
       PF_AUTHORING_CI: 'true'
       PF_WEB_AUTHORING_ENABLED: 'true'
+      PF_WEB_IMPORT_ENABLED: 'true'
+      NEXT_PUBLIC_PF_PPTX_IMPORT_ENABLED: 'true'
       PF_WEB_AUTHORING_CHECKOUT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
@@ -256,6 +272,8 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/pf-browser" --no-save --no-package-lock playwright@1.51.1
           "$RUNNER_TEMP/pf-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Start isolated real PPTX broker for browser acceptance
+        run: bash services/pptx-worker/start-broker-ci.sh
       - name: Run production web presenter with real API and database
         run: |
           export PF_E2E_FIXTURE="$RUNNER_TEMP/presenter-fixture.json"
@@ -263,6 +281,7 @@ jobs:
           export PF_PARTICIPANT_EVIDENCE="$GITHUB_WORKSPACE/apps/web/evidence-participant"
           export PF_NOTES_EVIDENCE="$GITHUB_WORKSPACE/apps/web/evidence-notes"
           export PF_WEB_AUTHORING_EVIDENCE="$GITHUB_WORKSPACE/apps/web/evidence-authoring"
+          export PF_WEB_PPTX_EVIDENCE="$GITHUB_WORKSPACE/apps/web/evidence-pptx"
           node apps/api/test-support/presenter-ci.mjs > "$RUNNER_TEMP/pf-api.log" 2>&1 &
           API_PID=$!
           (cd apps/web && npm start -- --hostname 127.0.0.1 --port 3100) > "$RUNNER_TEMP/pf-web.log" 2>&1 &
@@ -279,6 +298,8 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/pf-browser/node_modules" node apps/web/test/notes-materials.e2e.cjs
           NODE_PATH="$RUNNER_TEMP/pf-browser/node_modules" node apps/web/test/authoring.e2e.cjs
           node apps/web/test/verify-authoring-evidence.cjs
+          NODE_PATH="$RUNNER_TEMP/pf-browser/node_modules" node apps/web/test/pptx-import.e2e.cjs
+          node apps/web/test/verify-pptx-evidence.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -299,6 +320,14 @@ jobs:
         with:
           name: f002-04-web-authoring-evidence
           path: apps/web/evidence-authoring/
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f002-07-web-pptx-evidence
+          path: apps/web/evidence-pptx/
           if-no-files-found: error
           retention-days: 14
 

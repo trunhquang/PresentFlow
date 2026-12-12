@@ -382,6 +382,8 @@ jobs:
           (cd apps/web && npm ci --no-fund && npm run build)
           npm install --prefix "$RUNNER_TEMP/pf-browser" --no-save --no-package-lock playwright@1.51.1
           "$RUNNER_TEMP/pf-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Start isolated real PPTX broker for Android acceptance
+        run: bash services/pptx-worker/start-broker-ci.sh
       - name: Real Android and Chromium integration against shared Fastify/PostgreSQL/Socket.IO
         timeout-minutes: 32
         run: |
@@ -451,7 +453,7 @@ jobs:
           done
           test -s "$GUARD_READY"
           cd apps/mobile
-          timeout -k 15s 20m flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d emulator-5554 --dart-define=PF_MULTI_CLIENT=true --dart-define=PF_NATIVE_AUTHORING_ENABLED=true --dart-define=PF_API_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_SOCKET_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_ALLOW_DEV_HTTP=true --dart-define=PF_NATIVE_TEST_ORIGIN=http://127.0.0.1:3102 2>&1 | sed -uE 's/pfg1_[A-Za-z0-9_-]+/[REDACTED]/g; s/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[REDACTED]/g' | tee "$PF_ANDROID_EVIDENCE/flutter-drive.log"
+          timeout -k 15s 20m flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d emulator-5554 --dart-define=PF_MULTI_CLIENT=true --dart-define=PF_NATIVE_AUTHORING_ENABLED=true --dart-define=PF_NATIVE_PPTX_IMPORT_ENABLED=true --dart-define=PF_API_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_SOCKET_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_ALLOW_DEV_HTTP=true --dart-define=PF_NATIVE_TEST_ORIGIN=http://127.0.0.1:3102 2>&1 | sed -uE 's/pfg1_[A-Za-z0-9_-]+/[REDACTED]/g; s/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[REDACTED]/g' | tee "$PF_ANDROID_EVIDENCE/flutter-drive.log"
           grep -Fq 'PF_DEVICE_FIXTURE: HTTP 200 from disposable loopback handoff' "$PF_ANDROID_EVIDENCE/flutter-drive.log"
           wait "$COORD_PID"
           touch "$GUARD_STOP"
@@ -462,6 +464,7 @@ jobs:
           grep -Fq 'PF_MULTI_NATIVE_PASS:' "$PF_ANDROID_EVIDENCE/flutter-drive.log"
           grep -Fq 'PF_MULTI_WEB_PASS:' "$PF_ANDROID_EVIDENCE/multi-web.log"
           grep -Fq 'PF_NATIVE_AUTHORING_PASS:' "$PF_ANDROID_EVIDENCE/flutter-drive.log"
+          grep -Fq 'PF_NATIVE_PPTX_PASS:' "$PF_ANDROID_EVIDENCE/flutter-drive.log"
           grep -Fq 'PF_NATIVE_AUTHOR_PROXY_PASS' "$PF_ANDROID_EVIDENCE/multi-web.log"
           printf '%s\n' 'flutter drive exited 0' > "$PF_ANDROID_EVIDENCE/integration.ok"
       - name: Collect filtered native device logs

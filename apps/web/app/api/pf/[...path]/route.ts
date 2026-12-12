@@ -24,14 +24,19 @@ function origin(){
   if((url.protocol!=='https:'&&!(url.protocol==='http:'&&loopback))||url.username||url.password||url.pathname!=='/'||url.search||url.hash)throw Error('Invalid API origin');
   return url.origin;
 }
-async function body(request:Request,limit:number):Promise<Uint8Array>{
+async function body(request:Request,limit:number,deadlineMs?:number):Promise<Uint8Array>{
   const reader=request.body?.getReader();if(!reader)return new Uint8Array();
   const chunks:Uint8Array[]=[];let size=0;
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  const deadline=deadlineMs===undefined?undefined:new Promise<never>((_,reject)=>{
+    timer=setTimeout(()=>reject(Error('Upload timed out')),deadlineMs);
+  });
   try{
-    for(;;){const result=await reader.read();if(result.done)break;
+    for(;;){const result=await (deadline?Promise.race([reader.read(),deadline]):reader.read());if(result.done)break;
       size+=result.value.byteLength;if(size>limit){await reader.cancel();throw Error('Too large');}
       chunks.push(result.value);}
-  }finally{reader.releaseLock();}
+  }catch(e){void reader.cancel().catch(()=>{});throw e;}
+  finally{if(timer)clearTimeout(timer);reader.releaseLock();}
   const result=new Uint8Array(size);let pos=0;
   for(const chunk of chunks){result.set(chunk,pos);pos+=chunk.byteLength;}
   return result;
@@ -75,7 +80,7 @@ async function bridge(request:Request,context:Context){
       const pre=await fetch(origin()+'/'+path,{headers,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
       if(!pre.ok){await pre.body?.cancel();return error(pre.status===401||pre.status===403||pre.status===404?pre.status:503,pre.status===401?'UNAUTHORIZED':pre.status===403?'FORBIDDEN':pre.status===404?'NOT_FOUND':'SERVICE_UNAVAILABLE');}
       await pre.body?.cancel();
-      payload=await body(request,20*1024*1024);
+      payload=await body(request,20*1024*1024,20000);
       if(!payload.length)return error(422,'INVALID_INPUT');
       const upstream=await fetch(origin()+'/'+path,{method:'POST',headers:{...headers,'Content-Type':pptxMime,'X-PF-Draft-Version':version},body:payload as BodyInit,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(50000)});
       if(!/^application\/json(?:;|$)/i.test(upstream.headers.get('content-type')??'')){await upstream.body?.cancel();return error(503,'SERVICE_UNAVAILABLE');}
