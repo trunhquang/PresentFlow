@@ -194,10 +194,8 @@ def isolation():
     p=subprocess.Popen(["python","-I","-B","/opt/pptx/worker.py"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
     try:
         end=time.monotonic()+5
-        observed={}
         while time.monotonic()<end:
             lines=Path("/proc/"+str(p.pid)+"/limits").read_text().splitlines()
-            observed={line.split()[0]:line for line in lines}
             addr=next(line for line in lines if line.startswith("Max address space"))
             cpu=next(line for line in lines if line.startswith("Max cpu time"))
             core=next(line for line in lines if line.startswith("Max core file size"))
@@ -304,7 +302,72 @@ def main():
     run("PX-35","ZIP prefix/hidden bytes",b"JUNK"+archive(f),"INVALID_ZIP")
     f=package();f["ppt/slides/_rels/slide2.xml.rels"]=rels([("bad",R+"/slide","%2e%2e/slide.xml",None)])
     run("PX-36","Ambiguous percent-encoded relationship",archive(f),"UNSAFE_RELATIONSHIP")
-    assert [c["id"] for c in CASES]==["PX-"+str(i).zfill(2) for i in range(1,37)]
+    def sixty(r):
+        valid(r);assert r["stats"]["slideCount"]==60
+    run("PX-37","Exactly 60 ordered slides accepted",archive(package(count=60)),"OK",sixty)
+    f=package();f["unused/depth64.xml"]=b"<a>"*64+b"</a>"*64
+    def depth64(r):
+        valid(r);assert r["stats"]["maxXmlDepth"]==64
+    run("PX-38","XML depth exactly 64 accepted",archive(f),"OK",depth64)
+    # Stream >100 MiB actual expanded data into a small fixture archive.
+    out=io.BytesIO()
+    with zipfile.ZipFile(out,"w",compression=zipfile.ZIP_DEFLATED,allowZip64=False) as z:
+        for name,data in package().items():
+            z.writestr(name,data)
+        for i in range(6):
+            info=zipfile.ZipInfo("unused/large"+str(i)+".xml",date_time=(2026,1,1,0,0,0))
+            info.compress_type=zipfile.ZIP_DEFLATED;info.file_size=18*MIB
+            block=random.Random(i+200).randbytes(32768)+bytes(MIB-32768)
+            with z.open(info,"w") as member:
+                for _ in range(18):
+                    member.write(block)
+    raw=out.getvalue()
+    assert len(raw)<LIMITS["compressedBytes"]
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        assert sum(x.file_size for x in z.infolist())>LIMITS["expandedBytes"]
+        assert all(x.file_size<=LIMITS["ratio"]*max(x.compress_size,1) for x in z.infolist())
+    run("PX-39","Actual 108 MiB expanded fixture exceeds package ceiling",raw,"EXPANDED_LIMIT")
+    out=io.BytesIO(original)
+    with zipfile.ZipFile(out,"a",allowZip64=False) as z:
+        info=zipfile.ZipInfo("unused/link.xml")
+        info.create_system=3;info.external_attr=(stat.S_IFLNK|0o777)<<16
+        z.writestr(info,b"../../target")
+    run("PX-40","Symlink entry rejected",out.getvalue(),"UNSAFE_ENTRY_TYPE")
+    f=package()
+    f["ppt/_rels/presentation.xml.rels"]=rels([("rId1",R+"/slide","slides/slide2.xml",None),("rId1",R+"/slide","slides/slide1.xml",None)])
+    run("PX-41","Duplicate relationship ID",archive(f),"INVALID_RELATIONSHIP")
+    # Observe the actual wall alarm while input remains blocked.
+    start=time.monotonic()
+    child=subprocess.Popen(["python","-I","-B","/opt/pptx/worker.py"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+    try:
+        child.wait(timeout=31)
+        elapsed=round((time.monotonic()-start)*1000)
+        assert 27000<=elapsed<=31000,(elapsed,"wall alarm")
+        result=json.loads(child.stdout.read())
+        assert child.returncode==2 and not child.stderr.read() and result=={"status":"REJECTED","code":"TIME_LIMIT"}
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.wait()
+        child.stdin.close();child.stdout.close();child.stderr.close()
+    CASES.append({"id":"PX-42","name":"Actual worker wall alarm with blocked stdin","status":"PASS",
+                  "expected":"TIME_LIMIT","actual":"TIME_LIMIT","elapsedMs":elapsed,"fixtureSha256":None,"compressedBytes":0})
+    local,_=headers(original,"ppt/presentation.xml")
+    fields=LOCAL.unpack_from(original,local)
+    broken=bytearray(original);broken[local+LOCAL.size+fields[-2]+fields[-1]]=7
+    run("PX-43","Invalid deflate bitstream",bytes(broken),"INVALID_DEFLATE")
+    f=package()
+    f["ppt/slides/_rels/slide2.xml.rels"]=rels([("bad",R+"/hyperlink","https://example.invalid",None)])
+    run("PX-44","URI scheme even without External mode",archive(f),"UNSAFE_RELATIONSHIP")
+    broken=bytearray(original)
+    eocd=original.rfind(b"PK\x05\x06")
+    count=struct.unpack_from("<H",original,eocd+10)[0]
+    struct.pack_into("<HH",broken,eocd+8,count-1,count-1)
+    run("PX-45","False central entry count",bytes(broken),"ENTRY_COUNT_MISMATCH")
+    f=package()
+    f["[Content_Types].xml"]=f["[Content_Types].xml"].replace(MAIN_TYPE.encode(),b"application/vnd.openxmlformats-officedocument.presentationml.slideshow.main+xml")
+    run("PX-46","Non-PPTX presentation subtype",archive(f),"UNSUPPORTED_PACKAGE")
+    assert [c["id"] for c in CASES]==["PX-"+str(i).zfill(2) for i in range(1,47)]
     print(json.dumps({"status":"PASS","feature":"F002-06","caseCount":len(CASES),"cases":CASES,
                       "samples":samples,"sandbox":sandbox,"limits":LIMITS,
                       "runtime":{"python":sys.version.split()[0],"zlib":__import__("zlib").ZLIB_RUNTIME_VERSION,

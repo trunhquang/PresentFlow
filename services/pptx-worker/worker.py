@@ -7,7 +7,8 @@ import json
 import resource
 import signal
 import sys
-sys.path.insert(0, '/opt/pptx') if sys.flags.isolated else None
+if sys.flags.isolated:
+    sys.path.insert(0, '/opt/pptx')
 from parser import LIMITS, Rejected, extract
 
 def limit_time(*_):

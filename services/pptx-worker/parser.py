@@ -65,7 +65,7 @@ def safe_name(raw):
     except UnicodeError:
         raise Rejected("UNSUPPORTED_PART_NAME") from None
     require(0 < len(name) <= 512 and NAME.fullmatch(name), "UNSAFE_PATH")
-    require(not name.startswith("/") and all(x not in ("", ".", "..") for x in name.rstrip("/").split("/")), "UNSAFE_PATH")
+    require(not name.startswith("/") and not name.endswith("//") and all(x not in ("", ".", "..") for x in name.rstrip("/").split("/")), "UNSAFE_PATH")
     require(not UNSAFE.search(name) and not any(x.lower() in ("_xmlsignatures",) for x in name.split("/")), "ACTIVE_CONTENT")
     return name
 
