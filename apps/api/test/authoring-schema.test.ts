@@ -70,7 +70,7 @@ test('F002-02 PostgreSQL authoring schema, legacy upgrade, CAS and pinned revisi
       const old=(await readdir(upgradeDir)).filter(n=>/^00[1-5]_.+\.sql$/.test(n)).sort();assert.equal(old.length,5);
       for(const f of old)await copyFile(join(upgradeDir,f),join(dir,f));
       assert.deepEqual(await migrate(p,dir),old);
-      await p.query('INSERT INTO users(id,oidc_issuer,oidc_subject,teacher_entitled) VALUES($1,$3,$1::text,true),($2,$3,$2::text,true)',[user,other,oidc.issuer]);
+      await p.query('INSERT INTO users(id,oidc_issuer,oidc_subject,teacher_entitled) VALUES($1::uuid,$3,$1::uuid::text,true),($2::uuid,$3,$2::uuid::text,true)',[user,other,oidc.issuer]);
       legacy=await roomDeck('Legacy education');
       await tx(p,async db=>{
         await db.query('INSERT INTO deck_revisions(id,deck_id,room_id,revision) VALUES($1,$2,$3,1)',[legacy.rev,legacy.deck,legacy.room]);

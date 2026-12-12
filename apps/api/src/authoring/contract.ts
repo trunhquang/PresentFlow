@@ -2,7 +2,7 @@
 import {uuidPattern} from '../auth/credentials.js';
 import {AuthError} from '../auth/errors.js';
 
-export const DRAFT_LIMITS={slides:60,title:200,body:8000,notes:8000,version:2147483647,requestBytes:8*1024*1024} as const;
+export const DRAFT_LIMITS={slides:60,title:200,body:8000,notes:8000,version:2147483647,requestBytes:12*1024*1024} as const;
 export const SLIDE_TEMPLATES=['title','content','quiz'] as const;
 export type SlideTemplate=typeof SLIDE_TEMPLATES[number];
 export type EditableSlide={slideId:string|null;title:string;body:string;speakerNotes:string;template:SlideTemplate};
