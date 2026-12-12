@@ -56,7 +56,7 @@ for name,width,height,inset in profiles:
 images=[s for c in cases for s in c['screenshots']]
 assert len(images)==12 and len({s['sha256'] for s in images})==12
 assert sorted(p.name for p in root.glob('*.png'))==sorted(s['file'] for s in images)
-manifest={'status':'PASS','feature':'F002-05','checkout':checkout,'fixes':['FIX-40','FIX-41','FIX-42','FIX-43'],
+manifest={'status':'PASS','feature':'F002-05','checkout':checkout,'fixes':['FIX-41','FIX-42','FIX-43'],
           'caseCount':6,'probeCount':3,'screenshotCount':12,'cases':cases,
           'testLogSha256':hashlib.sha256((root/'widget-tests.log').read_bytes()).hexdigest(),
           'scope':'Flutter widget render, 2x text, simulated keyboard insets and fixture save; not OS IME or physical device'}
