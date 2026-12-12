@@ -88,12 +88,27 @@ author_path.write_text(json.dumps(author,indent=2)+"\n")
 author_sha = hashlib.sha256(author_path.read_bytes()).hexdigest()
 print("PF_NATIVE_AUTHORING_EVIDENCE_VERIFIED: 8 cases, 10 PNGs")
 
+
+pptx_cases = re.findall(r"PF_NATIVE_PPTX_CASE_PASS (NI-\d\d)", driver_log)
+assert pptx_cases == [f"NI-{i:02}" for i in range(1,5)]
+assert "PF_NATIVE_PPTX_PASS:" in driver_log
+pptx_names = ["01-review","02-applied","03-stale","04-rejected"]
+pptx_files = [inspect_png("pptx-native-"+n+".png") for n in pptx_names]
+assert len({f["sha256"] for f in pptx_files}) == 4
+pptx = {"status":"PASS","feature":"F002-07","checkout":os.environ["PF_CHECKOUT_SHA"],"profile":os.environ["PF_DEVICE_PROFILE"],
+        "cases":pptx_cases,"screenshots":pptx_files,"realBackend":True,"realParser":True,"picker":"synthetic channel seam"}
+pptx_path=root/"native-pptx-acceptance.json"
+pptx_path.write_text(json.dumps(pptx,indent=2)+"\n")
+pptx_sha=hashlib.sha256(pptx_path.read_bytes()).hexdigest()
+print("PF_NATIVE_PPTX_EVIDENCE_VERIFIED: 4 cases, 4 PNGs")
+
 result = {"status": "PASS", "profile": os.environ["PF_DEVICE_PROFILE"],
           "commit": os.environ["PF_CHECKOUT_SHA"], "screenshots": files,
           "resource_diagnostics": diagnostics,
           "adb_transport_manifest_sha256": transport_sha,
           "fixture_attempts": len(attempts),
           "native_authoring_manifest_sha256": author_sha,
+          "native_pptx_manifest_sha256": pptx_sha,
           "backend": "disposable Fastify/PostgreSQL/Socket.IO",
           "device_type": "Android emulator, not physical"}
 (root / "acceptance.json").write_text(json.dumps(result, indent=2) + "\n")

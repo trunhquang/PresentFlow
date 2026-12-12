@@ -128,7 +128,18 @@ for profile in ("phone", "tablet"):
         data = img.read_bytes()
         width, height = struct.unpack_from(">II",data,16)
         verify_png(img,{**entry,"bytes":len(data),"width":width,"height":height})
+    pptx_path=directory/"native-pptx-acceptance.json"
+    pptx=json.loads(pptx_path.read_text())
+    pptx_sha=hashlib.sha256(pptx_path.read_bytes()).hexdigest()
+    assert manifest["native_pptx_manifest_sha256"]==pptx_sha
+    assert pptx["status"]=="PASS" and pptx["checkout"]==commit and pptx["profile"]==profile
+    assert pptx["cases"]==[f"NI-{i:02}" for i in range(1,5)]
+    assert pptx["realBackend"] is True and pptx["realParser"] is True and pptx["picker"]=="synthetic channel seam"
+    assert [s["file"] for s in pptx["screenshots"]]==["pptx-native-"+n+".png" for n in ("01-review","02-applied","03-stale","04-rejected")]
+    for entry in pptx["screenshots"]: verify_png(directory/entry["file"],entry)
+    assert re.findall(r"PF_NATIVE_PPTX_CASE_PASS (NI-\d\d)",log)==pptx["cases"]
     profiles.append({"profile":profile,"multi_client_cases":len(multi["cases"]),
+                     "native_pptx_cases":4,"native_pptx_screenshots":4,"native_pptx_manifest_sha256":pptx_sha,
                      "native_input_screenshots":4,"native_input_manifest_sha256":hashlib.sha256(input_path.read_bytes()).hexdigest(),
                      "native_authoring_cases":8,"native_authoring_screenshots":10,"native_authoring_manifest_sha256":author_sha,
                      "adb_transport_manifest_sha256":transport_sha,"fixture_attempts":len(attempts),
@@ -143,6 +154,7 @@ summary = {"status":"PASS","commit":commit,"profiles":profiles,
            "adb_transport_manifests":2,"adb_preflight_manifests":2,
            "native_authoring_cases_per_profile":8,"native_authoring_screenshots":20,"native_authoring_manifests":2,
            "native_input_screenshots":8,"native_input_manifests":2,
+           "native_pptx_cases_per_profile":4,"native_pptx_screenshots":8,"native_pptx_manifests":2,
            "device_type":"Android emulator, not physical"}
 (root / "acceptance-matrix.json").write_text(json.dumps(summary,indent=2)+"\n")
 print("PF_MATRIX_PASS: 22 acceptance PNGs, 2 acceptance.json, 4 resource diagnostic PNGs")
@@ -150,3 +162,4 @@ print("PF_MULTI_MATRIX_PASS: 9 cross-client cases per profile, 24 cross-client P
 print("PF_ADB_TRANSPORT_MATRIX_PASS: both profiles, controlled loss + real device health + bounded watch")
 print("PF_NATIVE_AUTHORING_MATRIX_PASS: both profiles, 16 cases, 20 PNGs, 2 manifests")
 print("PF_NATIVE_IME_MATRIX_PASS: original and editor real OS input evidence, 8 PNGs, 2 manifests")
+print("PF_NATIVE_PPTX_MATRIX_PASS: both profiles, 8 cases, 8 PNGs, 2 manifests")

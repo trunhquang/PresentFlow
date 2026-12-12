@@ -11,6 +11,7 @@ import 'package:presentflow_mobile/main.dart' as app;
 import 'package:presentflow_mobile/domain/models.dart';
 import 'package:presentflow_mobile/domain/authoring.dart';
 import 'package:presentflow_mobile/infrastructure/api.dart';
+import 'package:presentflow_mobile/infrastructure/pptx_picker.dart';
 import 'support/controlled_input.dart';
 
 const origin=String.fromEnvironment('PF_API_ORIGIN');
@@ -425,6 +426,90 @@ Future<void> nativeAuthoring(WidgetTester t,Map<String,dynamic> data,PresentFlow
   expect(ed.count,2);
   await preview();await shot(t,'author-native-10-education');
   mark('FE-07');
+
+  if(const bool.fromEnvironment('PF_NATIVE_PPTX_IMPORT_ENABLED')){
+    // Real UI and backend/parser. Only the OS picker channel returns synthetic
+    // selected bytes in this deterministic device test. Actual OS picker still
+    // requires a separate manual/device acceptance; never claim it here.
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var chosen=base64Decode(data['pptxEducation'] as String);
+    messenger.setMockMethodCallHandler(pptxPickerChannel,(call)async{
+      expect(call.method,'pickPptx');return chosen;
+    });
+    final passedImports=<String>[];
+    void markImport(String id){passedImports.add(id);print('PF_NATIVE_PPTX_CASE_PASS '+id);}
+    Future<void> openImport()async{
+      await outline();await tap(t,key('open-pptx-import'),'open private import');
+      await seen(t,key('pptx-pick'),'import file selection');
+    }
+    Future<void> upload()async{
+      await tap(t,key('pptx-pick'),'select synthetic file via picker seam');
+      await tap(t,key('pptx-upload'),'upload real PPTX');
+      await waitFor(t,()=>key('pptx-preview').evaluate().isNotEmpty,'real parser review',seconds:65);
+    }
+    Future<void> capturePreview(String name)async{
+      await t.ensureVisible(key('pptx-preview'));await t.pump();
+      final size=t.getSize(key('pptx-preview'));expect((size.width/size.height-16/9).abs()<.03,true);
+      await shot(t,name);
+    }
+    Future<void> confirmApply()async{
+      await tap(t,key('pptx-confirm'),'confirm review and fidelity');
+      await tap(t,key('pptx-apply'),'explicit apply');
+      await seen(t,key('author-status'),'return draft after apply');
+    }
+    try{
+      var before=await api.draft(host,edu,ed.id);
+      await openImport();await upload();
+      expect(find.text('Không giữ nguyên bố cục.'),findsOneWidget);
+      expect(find.text('SYNTHETIC_PRIVATE_NOTE'),findsOneWidget);
+      expect((await api.draft(host,edu,ed.id)).meta.version,before.meta.version);
+      expect((await api.getImport(host,before))!.slides.length,2);
+      await capturePreview('pptx-native-01-review');
+      markImport('NI-01');
+      expect(t.widget<FilledButton>(key('pptx-apply')).onPressed,isNull);
+      await confirmApply();await saved(before.meta.version);
+      var imported=await api.draft(host,edu,ed.id);
+      expect(imported.slides.length,4);expect(imported.slides.first.id,before.slides.first.id);
+      expect(imported.slides[2].title,'TicketBox — Giữ ghế');
+      expect(imported.meta.approved,false);expect(await api.getImport(host,imported),isNull);
+      await outline();await shot(t,'pptx-native-02-applied');
+      markImport('NI-02');
+
+      chosen=base64Decode(data['pptxWorkshop'] as String);
+      await openImport();await upload();
+      final staleBase=imported;
+      imported=await api.saveDraft(host,DraftEdit.open(imported).edit(title:'Concurrent import edit'));
+      await tap(t,key('pptx-refresh'),'refresh after competing draft write');
+      await seen(t,find.textContaining('Bản import không còn khớp phiên bản'),'stale import blocked');
+      expect(t.widget<FilledButton>(key('pptx-apply')).onPressed,isNull);
+      await t.ensureVisible(find.textContaining('Bản import không còn khớp phiên bản'));await shot(t,'pptx-native-03-stale');
+      await tap(t,key('pptx-cancel'),'cancel stale candidate');
+      await tap(t,find.text('Xác nhận hủy import'),'confirm cancel');
+      await seen(t,key('pptx-pick'),'cancelled import');
+      expect(await api.getImport(host,imported),isNull);expect(imported.meta.version,staleBase.meta.version+1);
+      await upload();await tap(t,key('pptx-replace'),'explicit replace mode');await confirmApply();
+      await saved(imported.meta.version);
+      imported=await api.draft(host,edu,ed.id);
+      expect(imported.slides.map((s)=>s.title),['Product Workshop','Thảo luận giải pháp']);
+      expect(imported.meta.title,'Concurrent import edit');expect(imported.meta.approved,false);
+      markImport('NI-03');
+
+      chosen=base64Decode('bm90IGEgcHB0eA==');
+      await openImport();
+      await tap(t,key('pptx-pick'),'select malformed synthetic PPTX');
+      await tap(t,key('pptx-upload'),'reject malformed actual bytes');
+      await seen(t,find.textContaining('PPTX_INVALID_ZIP'),'stable parser rejection');
+      await shot(t,'pptx-native-04-rejected');
+      expect(await api.getImport(host,imported),isNull);
+      expect((await api.draft(host,edu,ed.id)).meta.version,imported.meta.version);
+      await tap(t,find.byType(BackButton),'return from import');
+      await seen(t,key('author-status'),'draft remains available');
+      expect(t.takeException(),isNull);
+      markImport('NI-04');
+      expect(passedImports,['NI-01','NI-02','NI-03','NI-04']);
+      print('PF_NATIVE_PPTX_PASS: 4 cases, 4 screenshots, real parser and backend; synthetic picker seam');
+    }finally{messenger.setMockMethodCallHandler(pptxPickerChannel,null);}
+  }
 
   final foreign=await api.authenticateTeacher(data['foreign'] as String);
   try{

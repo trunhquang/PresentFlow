@@ -1,7 +1,7 @@
 // CI-only fixture service, never imported by production entrypoint.
 // Real signed access tokens and real PostgreSQL; no demo auth bypass.
 import {randomUUID,randomBytes} from 'node:crypto';
-import {mkdtemp,writeFile,chmod,rm} from 'node:fs/promises';
+import {mkdtemp,writeFile,chmod,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {deflateSync} from 'node:zlib';
 import {join} from 'node:path';
@@ -94,7 +94,11 @@ if(mobileWorkshop)app.addHook('onSend',async(request,reply,payload)=>{
   return payload;
 });
 const origin=await app.listen({host:'127.0.0.1',port:3101});
-await writeFile(fixture,JSON.stringify({host:host.token,foreign:foreign.token,unentitled:unentitled.token,deck,other,notesDeck,origin}),{mode:0o600});
+const pptx=mobileWorkshop&&process.env.PF_PPTX_CI_FIXTURE?{
+  pptxEducation:(await readFile(process.env.PF_PPTX_CI_FIXTURE)).toString('base64'),
+  pptxWorkshop:(await readFile(process.env.PF_PPTX_CI_WORKSHOP)).toString('base64')
+}:{};
+await writeFile(fixture,JSON.stringify({host:host.token,foreign:foreign.token,unentitled:unentitled.token,deck,other,notesDeck,origin,...pptx}),{mode:0o600});
 console.log('Presenter CI fixture ready');
 async function close(){await app.close();await pool.end();await rm(root,{recursive:true,force:true});}
 process.once('SIGTERM',()=>void close());process.once('SIGINT',()=>void close());
