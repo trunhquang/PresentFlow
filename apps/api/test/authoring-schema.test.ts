@@ -82,7 +82,8 @@ test('F002-02 PostgreSQL authoring schema, legacy upgrade, CAS and pinned revisi
       });
       legacyBefore=await ledger(legacySession);
       const oldChecksums=(await p.query('SELECT name,checksum FROM schema_migrations ORDER BY name')).rows;
-      assert.deepEqual(await migrate(p),[migration]);assert.deepEqual(await migrate(p),[]);
+      await copyFile(join(upgradeDir,migration),join(dir,migration));
+      assert.deepEqual(await migrate(p,dir),[migration]);assert.deepEqual(await migrate(p,dir),[]);
       assert.deepEqual((await p.query('SELECT name,checksum FROM schema_migrations WHERE name<>$1 ORDER BY name',[migration])).rows,oldChecksums);
       assert.deepEqual(await ledger(legacySession),legacyBefore);
       assert.deepEqual((await p.query('SELECT draft_version,revision_title,source_revision_id FROM deck_revisions WHERE id=$1',[legacy.rev])).rows[0],{draft_version:null,revision_title:null,source_revision_id:null});

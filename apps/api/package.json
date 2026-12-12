@@ -11,6 +11,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node dist/src/main.js",
     "migrate": "node dist/src/db/migrate-cli.js",
+    "cleanup:imports": "node dist/src/pptx/cleanup-cli.js",
     "test": "npm run build && node --test dist/test/*.test.js && node --test dist/test/security-acceptance.js",
     "test:security": "npm run build && node --test dist/test/security-acceptance.js",
     "lint": "eslint src test --max-warnings 0"

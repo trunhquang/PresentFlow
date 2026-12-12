@@ -24,3 +24,5 @@ F002-03 accepted in API scope, merged 37d1b9f. F002-04 implementation and WE-01â
 F002-04 accepted and merged PR24 774809c, 10/10 CI. F002-05 native UI, strict DTO/CAS reconciliation, real Phone/Tablet backend E2E and separate real Android editor IME gate submitted. [Native editor acceptance](native-slide-editor.md). No new migrations/dependencies. F002-06 after F002-05 review/merge; iOS/physical device and accessibility gates remain.
 
 F002-05 accepted and merged PR25 df31eba with 103 PNGs and 19 manifests; FIX-40â€“44 closed. F002-06 isolated Python ZIP/OPC/XML parser and container acceptance submitted. Keep runtime private/no network, no API or UI upload until F002-07; [parser contract](secure-pptx-parser.md). Existing Web/native/DB regression remains mandatory.
+
+F002-06 accepted/merged PR26 c77d18a. F002-07 additive migration 007, private loopback broker, actual isolated worker, owner/version-bound review candidate and explicit append/replace atomic apply. [Private import contract](private-pptx-import.md). Require new exact-head 11-job CI plus all prior and new evidence. F002-08 begins after review and merge; provider key remains outside repo.

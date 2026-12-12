@@ -1,7 +1,7 @@
 // CI-only fixture service, never imported by production entrypoint.
 // Real signed access tokens and real PostgreSQL; no demo auth bypass.
 import {randomUUID,randomBytes} from 'node:crypto';
-import {mkdtemp,writeFile,chmod,rm} from 'node:fs/promises';
+import {mkdtemp,writeFile,chmod,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {deflateSync} from 'node:zlib';
 import {join} from 'node:path';
@@ -12,6 +12,7 @@ import {AuthService} from '../dist/src/auth/service.js';
 import {createOidcVerifier} from '../dist/src/auth/oidc.js';
 import {FileAssetStore,contentKey} from '../dist/src/resources/store.js';
 import {buildServer} from '../dist/src/server.js';
+import {configuredPptxParser} from '../dist/src/pptx/adapter.js';
 
 const url=process.env.TEST_DATABASE_URL,fixture=process.env.PF_E2E_FIXTURE;
 if(process.env.CI!=='true'||!url||!fixture||new URL(url).pathname!=='/presentflow_test'||new URL(url).hostname!=='127.0.0.1')throw Error('CI disposable DB required');
@@ -75,7 +76,7 @@ await seed(host.id,'','DRAFT_NOT_VISIBLE',false,deck.room);
 const other=await seed(foreign.id,'FOREIGN_ROOM','FOREIGN_DECK');
 const mobileWorkshop=process.env.PF_MOBILE_WORKSHOP==='true';
 const notesDeck=await seed(host.id,mobileWorkshop?'Workshop sản phẩm':'Notes Lab',mobileWorkshop?'Product Roadmap Workshop':'Ghi chú & tài liệu',true,undefined,true);
-const {app}=buildServer({pool,auth,joinKey:randomBytes(32),enableRoomSessions:true,enableSlideAssets:true,assetStore:await FileAssetStore.open(root),enableRealtime:true,enablePrivateNotes:true,enableAuthoring:process.env.PF_AUTHORING_CI==='true'});
+const {app}=buildServer({pool,auth,joinKey:randomBytes(32),enableRoomSessions:true,enableSlideAssets:true,assetStore:await FileAssetStore.open(root),enableRealtime:true,enablePrivateNotes:true,enableAuthoring:process.env.PF_AUTHORING_CI==='true',pptxParser:process.env.PF_AUTHORING_CI==='true'?configuredPptxParser(process.env):undefined});
 // CI-only response tracing: route labels, status and entitlement boolean.
 // Never log token, user ID, response body, notes, join code or headers.
 if(mobileWorkshop)app.addHook('onSend',async(request,reply,payload)=>{
@@ -93,7 +94,11 @@ if(mobileWorkshop)app.addHook('onSend',async(request,reply,payload)=>{
   return payload;
 });
 const origin=await app.listen({host:'127.0.0.1',port:3101});
-await writeFile(fixture,JSON.stringify({host:host.token,foreign:foreign.token,unentitled:unentitled.token,deck,other,notesDeck,origin}),{mode:0o600});
+const pptx=mobileWorkshop&&process.env.PF_PPTX_CI_FIXTURE?{
+  pptxEducation:(await readFile(process.env.PF_PPTX_CI_FIXTURE)).toString('base64'),
+  pptxWorkshop:(await readFile(process.env.PF_PPTX_CI_WORKSHOP)).toString('base64')
+}:{};
+await writeFile(fixture,JSON.stringify({host:host.token,foreign:foreign.token,unentitled:unentitled.token,deck,other,notesDeck,origin,...pptx}),{mode:0o600});
 console.log('Presenter CI fixture ready');
 async function close(){await app.close();await pool.end();await rm(root,{recursive:true,force:true});}
 process.once('SIGTERM',()=>void close());process.once('SIGINT',()=>void close());

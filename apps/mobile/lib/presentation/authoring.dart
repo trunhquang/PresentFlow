@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../domain/models.dart';
 import '../domain/authoring.dart';
+import '../domain/pptx_import.dart';
+import 'pptx_review.dart';
 import '../infrastructure/api.dart';
 import 'common.dart';
 
@@ -13,6 +15,7 @@ String authoringMessage(Object e){
       case 'DRAFT_UNSUPPORTED_ASSETS':case 'CLONE_UNSUPPORTED_ASSETS':return 'Chưa hỗ trợ thao tác trên revision có tài nguyên.';
       case 'INVALID_TRANSITION':return 'Cần lưu nội dung hợp lệ trước khi duyệt.';
       case 'VERSION_EXHAUSTED':return 'Đã đạt giới hạn phiên bản.';
+      case 'IMPORT_PENDING':return 'Còn bản import chờ review. Mở Nhập PPTX để áp dụng hoặc hủy.';
       case 'PAYLOAD_TOO_LARGE':return 'Nội dung vượt giới hạn request.';
     }
   }
@@ -77,7 +80,9 @@ class _CatalogState extends State<AuthoringCatalog>{
         const Tag('FOCUS PRESENTATION'),heading(widget.room.name),
         Panel(children:[heading('Tạo bản nháp'),
           TextField(key:const ValueKey('draft-new-title'),controller:_title,enabled:!_busy,onChanged:(_)=>setState((){}),decoration:const InputDecoration(labelText:'Tên bài trình chiếu mới')),
-          muted('Tạo thủ công hoặc dán văn bản. AI và PPTX chưa khả dụng.'),
+          muted(pptxEnabled
+            ?'Tạo bản nháp để nhập PPTX, dán văn bản hoặc tự soạn slide. AI chưa khả dụng.'
+            :'Tạo thủ công hoặc dán văn bản. AI và PPTX chưa khả dụng.'),
           FilledButton(key:const ValueKey('draft-create'),onPressed:_busy||!_ready||!draftTitleValid(_title.text)?null:()=>_open(),child:const Text('Tạo bản nháp'))]),
         Panel(children:[heading('Revision trong phòng'),
           OutlinedButton(onPressed:_busy?null:()=>_load(),child:const Text('Tải lại revision')),
@@ -230,6 +235,17 @@ class _EditorState extends State<DraftEditor> with WidgetsBindingObserver{
     if(!await _ask('Giữ nội dung local?','Lưu sau khi chọn có thể thay thế thay đổi mới trên máy chủ. Không tự ghi đè.','Giữ nội dung local')||!mounted||_phase!=_Phase.conflict)return;
     try{setState((){_model=_model.rebase(d);_remote=null;_phase=_Phase.manual;_error='Kiểm tra nội dung rồi bấm Lưu nháp.';});}catch(e){_fail(e);}
   }
+  Future<void> _openImport()async{
+    if(_busy||_dialog||_background||_model.dirty||_model.base.meta.approved||_phase!=_Phase.ready||_paste.text.trim().isNotEmpty||!widget.identity.usable)return;
+    FocusManager.instance.primaryFocus?.unfocus();_timer?.cancel();setState(()=>_phase=_Phase.action);
+    try{
+      final result=await Navigator.of(context).push<DraftView>(MaterialPageRoute(builder:(_)=>PptxReview(api:widget.api,identity:widget.identity,initial:_model.base)));
+      if(!mounted||_phase==_Phase.denied)return;
+      if(!widget.identity.usable){_hide('Phiên xác thực hết hạn.');return;}
+      if(result!=null)_reset(result);
+      else{setState(()=>_phase=_Phase.ready);await _check();}
+    }catch(e){_fail(e);}
+  }
   Future<void> _action(String kind)async{
     if(_busy||_phase!=_Phase.ready||_model.dirty||_paste.text.trim().isNotEmpty||_dialog||_background||!widget.identity.usable)return;
     final base=_model.base;
@@ -303,7 +319,8 @@ class _EditorState extends State<DraftEditor> with WidgetsBindingObserver{
       TextField(key:const ValueKey('author-paste'),controller:_paste,enabled:_editable,minLines:3,maxLines:5,onChanged:(_)=>setState((){}),decoration:const InputDecoration(labelText:'Dán nội dung',hintText:'Tiêu đề, nội dung; --- trên dòng riêng')),
       OutlinedButton(key:const ValueKey('author-paste-apply'),onPressed:_editable&&_paste.text.trim().isNotEmpty?_applyPaste:null,child:const Text('Thêm từ văn bản')),
     ],
-    muted('AI và PPTX chưa khả dụng. Không gửi nội dung đến AI.'),
+    muted(pptxEnabled?'AI chưa khả dụng. PPTX chỉ nhập văn bản và notes.':'AI và PPTX chưa khả dụng. Không gửi nội dung đến AI.'),
+    if(pptxEnabled&&!_model.base.meta.approved)OutlinedButton(key:const ValueKey('open-pptx-import'),onPressed:!_busy&&!_dialog&&!_model.dirty&&_phase==_Phase.ready&&_paste.text.trim().isEmpty?_openImport:null,child:const Text('Nhập PPTX')),
     if(!_model.base.meta.approved)OutlinedButton(key:const ValueKey('author-delete'),onPressed:_phase==_Phase.ready&&!_model.dirty&&!_dialog&&_paste.text.trim().isEmpty?()=>_action('delete'):null,child:const Text('Xóa bản nháp')),
   ]);
   Widget _fields(){

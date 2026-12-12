@@ -3,6 +3,7 @@ import type {Pool,PoolClient} from 'pg';
 import {AuthService,type Principal} from '../auth/service.js';
 import {AuthError,notFound,unauthorized} from '../auth/errors.js';
 import {uuidPattern} from '../auth/credentials.js';
+import {parseExtracted,type Candidate,type Extracted} from '../pptx/contract.js';
 import {DRAFT_LIMITS,parseCreateDeck,parseDraftSave,parseExpectedVersion,type DraftView,type DraftSlide,type EditableSlide} from './contract.js';
 
 type RevisionRow={id:string;deck_id:string;room_id:string;revision:number;draft_version:number;revision_title:string;source_revision_id:string|null;approved_at:Date|null};
@@ -130,6 +131,10 @@ export class AuthoringService {
       mutable(row,input.expectedDraftVersion);
       if(row.draft_version===DRAFT_LIMITS.version)throw conflict('VERSION_EXHAUSTED');
       await this.textOnly(db,row);
+      return this.saveLocked(db,row,input);
+    });
+  }
+  private async saveLocked(db:PoolClient,row:RevisionRow,input:ReturnType<typeof parseDraftSave>):Promise<DraftView>{
       const before=await this.slides(db,row.id),known=new Set(before.map(s=>s.slideId));
       if(input.slides.some(s=>s.slideId!==null&&!known.has(s.slideId)))throw notFound();
       // Non-deferrable ordinal uniqueness: replace only the locked, text-only
@@ -139,7 +144,84 @@ export class AuthoringService {
       const changed=await db.query<RevisionRow>('UPDATE deck_revisions SET draft_version=draft_version+1,revision_title=$3 WHERE id=$1 AND draft_version=$2 AND approved_at IS NULL RETURNING '+columns,[row.id,input.expectedDraftVersion,input.title]);
       if(!changed.rows[0])throw conflict('STALE_DRAFT');
       return this.view(db,changed.rows[0]);
+  }
+  // All import operations use the same entitlement -> room -> revision lock
+  // order as normal authoring. No transaction spans worker execution.
+  private async importable(db:PoolClient,owner:string,revisionId:string,version:number){
+    const row=await this.revision(db,owner,revisionId,'write');
+    mutable(row,version);
+    if(row.draft_version===DRAFT_LIMITS.version)throw conflict('VERSION_EXHAUSTED');
+    await this.textOnly(db,row);
+    return row;
+  }
+  private async hasImport(db:PoolClient,owner:string,revisionId:string){
+    return (await db.query('SELECT 1 FROM private_pptx_imports WHERE revision_id=$1 AND owner_user_id=$2 AND expires_at>clock_timestamp()',[revisionId,owner])).rowCount===1;
+  }
+  private async candidate(db:PoolClient,owner:string,revisionId:string):Promise<Candidate|null>{
+    const r=await db.query<{id:string;source_version:number;expires_at:Date;payload:unknown}>(
+      'SELECT id,source_version,expires_at,payload FROM private_pptx_imports WHERE revision_id=$1 AND owner_user_id=$2 AND expires_at>clock_timestamp()',[revisionId,owner]);
+    const item=r.rows[0];if(!item)return null;
+    return {importId:item.id,revisionId,sourceDraftVersion:item.source_version,expiresAt:item.expires_at.toISOString(),...parseExtracted(item.payload)};
+  }
+  async prepareImport(principal:Principal,value:unknown,version:number){
+    const revisionId=id(value);return this.transaction(principal,async(db,owner)=>{
+      await this.importable(db,owner,revisionId,version);
+      if(await this.hasImport(db,owner,revisionId))throw conflict('IMPORT_PENDING');
+      const count=await db.query<{n:number}>('SELECT count(*)::int n FROM private_pptx_imports WHERE owner_user_id=$1 AND expires_at>clock_timestamp()',[owner]);
+      if(count.rows[0]!.n>=3)throw new AuthError(429,'IMPORT_QUOTA');
     });
+  }
+  async stageImport(principal:Principal,value:unknown,version:number,extracted:Extracted):Promise<Candidate>{
+    const revisionId=id(value),payload=parseExtracted(extracted);
+    return this.transaction(principal,async(db,owner)=>{
+      await this.importable(db,owner,revisionId,version);
+      // Serialize owner quota without locking the identity row exclusively.
+      await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 72007))",['pptx:'+owner]);
+      await db.query('DELETE FROM private_pptx_imports WHERE owner_user_id=$1 AND expires_at<=clock_timestamp()',[owner]);
+      if(await this.hasImport(db,owner,revisionId))throw conflict('IMPORT_PENDING');
+      const count=await db.query<{n:number}>('SELECT count(*)::int n FROM private_pptx_imports WHERE owner_user_id=$1',[owner]);
+      if(count.rows[0]!.n>=3)throw new AuthError(429,'IMPORT_QUOTA');
+      const result=await db.query<{expires_at:Date}>(
+        "INSERT INTO private_pptx_imports(id,revision_id,owner_user_id,source_version,payload,created_at,expires_at) SELECT $1,$2,$3,$4,$5::jsonb,t,t+interval '24 hours' FROM (SELECT clock_timestamp() t) clock RETURNING expires_at",
+        [randomUUID(),revisionId,owner,version,JSON.stringify(payload)]);
+      if(result.rowCount!==1)throw new AuthError(503,'SERVICE_UNAVAILABLE');
+      return (await this.candidate(db,owner,revisionId))!;
+    });
+  }
+  async getImport(principal:Principal,value:unknown):Promise<Candidate|null>{
+    const revisionId=id(value);
+    return this.transaction(principal,async(db,owner)=>{
+      await this.revision(db,owner,revisionId,'read');
+      return this.candidate(db,owner,revisionId);
+    });
+  }
+  async cancelImport(principal:Principal,value:unknown,importValue:unknown){
+    const revisionId=id(value),importId=id(importValue);
+    return this.transaction(principal,async(db,owner)=>{
+      await this.revision(db,owner,revisionId,'write');
+      const deleted=await db.query('DELETE FROM private_pptx_imports WHERE id=$1 AND revision_id=$2 AND owner_user_id=$3',[importId,revisionId,owner]);
+      if(deleted.rowCount!==1)throw notFound();
+    });
+  }
+  async applyImport(principal:Principal,value:unknown,importValue:unknown,version:number,mode:'append'|'replace'):Promise<DraftView>{
+    const revisionId=id(value),importId=id(importValue);
+    return this.transaction(principal,async(db,owner)=>{
+      const row=await this.importable(db,owner,revisionId,version);
+      const c=await this.candidate(db,owner,revisionId);
+      if(!c||c.importId!==importId)throw notFound();
+      if(c.sourceDraftVersion!==version)throw conflict('STALE_DRAFT');
+      const existing=mode==='append'?(await this.slides(db,row.id)).map(({ordinal:_ordinal,...s})=>s):[];
+      const imported=c.slides.map(({ordinal:_ordinal,warnings:_warnings,...s})=>s);
+      const input=parseDraftSave({title:row.revision_title,expectedDraftVersion:version,slides:[...existing,...imported]});
+      const d=await this.saveLocked(db,row,input);
+      const removed=await db.query('DELETE FROM private_pptx_imports WHERE id=$1 AND revision_id=$2 AND owner_user_id=$3 AND expires_at>clock_timestamp()',[importId,revisionId,owner]);
+      if(removed.rowCount!==1)throw notFound(); // rollback entire save on expiry/race
+      return d;
+    });
+  }
+  async pruneImports(){
+    const r=await this.pool.query('DELETE FROM private_pptx_imports WHERE expires_at<=clock_timestamp()');
+    return r.rowCount??0;
   }
   async approve(principal:Principal,value:unknown,body:unknown):Promise<DraftView>{
     const revisionId=id(value),input=parseExpectedVersion(body);
@@ -147,6 +229,7 @@ export class AuthoringService {
       const row=await this.revision(db,owner,revisionId,'write');
       mutable(row,input.expectedDraftVersion);
       await this.textOnly(db,row);
+      if(await this.hasImport(db,owner,row.id))throw conflict('IMPORT_PENDING');
       this.validatedStored(row,await this.slides(db,row.id));
       const result=await db.query<RevisionRow>('UPDATE deck_revisions SET approved_at=clock_timestamp() WHERE id=$1 AND draft_version=$2 AND approved_at IS NULL RETURNING '+columns,[row.id,input.expectedDraftVersion]);
       if(!result.rows[0])throw conflict('STALE_DRAFT');

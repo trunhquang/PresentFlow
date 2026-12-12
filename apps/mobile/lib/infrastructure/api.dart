@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import '../domain/models.dart';
 import '../domain/authoring.dart';
+import '../domain/pptx_import.dart';
 
 class ApiFailure implements Exception {
   final int status;
@@ -45,19 +46,25 @@ class PresentFlowApi {
     for(final c in _clients){c.close(force:true);}
     _clients.clear();
   }
-  Future<_Wire> _send(String method,String path,{String? token,Identity? identity,Json? body,int limit=_maxJson})async{
+  Future<_Wire> _send(String method,String path,{String? token,Identity? identity,Json? body,int limit=_maxJson,Uint8List? pptx,int? draftVersion,Duration? requestTimeout})async{
     if(_closed)throw const ApiFailure(503,'CLIENT_CLOSED');
     if(identity!=null&&!identity.usable)throw const ApiFailure(401,'UNAUTHORIZED');
     final bearer=identity?.bearer??token;
     if(bearer!=null&&(bearer.length>8192||!RegExp(r'^[A-Za-z0-9_.-]+$').hasMatch(bearer)))throw const ApiFailure(401,'UNAUTHORIZED');
-    final c=HttpClient()..connectionTimeout=timeout..findProxy=((_)=>'DIRECT');
+    final deadline=requestTimeout??timeout;
+    final c=HttpClient()..connectionTimeout=deadline..findProxy=((_)=>'DIRECT');
     _clients.add(c);
     Future<_Wire> perform()async{
       final req=await c.openUrl(method,origin.resolve(path));
       req.followRedirects=false;
       req.headers.set(HttpHeaders.cacheControlHeader,'no-store');
       if(bearer!=null)req.headers.set(HttpHeaders.authorizationHeader,'Bearer $bearer');
-      if(body!=null){req.headers.contentType=ContentType.json;req.add(utf8.encode(jsonEncode(body)));}
+      if(pptx!=null){
+        if(body!=null||draftVersion==null||pptx.isEmpty||pptx.length>pptxMaxBytes)throw const ApiFailure(422,'INVALID_INPUT');
+        req.headers.set(HttpHeaders.contentTypeHeader,pptxMime);
+        req.headers.set('X-PF-Draft-Version',draftVersion.toString());
+        req.contentLength=pptx.length;req.add(pptx);
+      }else if(body!=null){req.headers.contentType=ContentType.json;req.add(utf8.encode(jsonEncode(body)));}
       final res=await req.close();
       final max=res.statusCode>=200&&res.statusCode<300?limit:65536;
       if(res.contentLength>max)throw const ApiFailure(503,'INVALID_RESPONSE');
@@ -78,7 +85,7 @@ class PresentFlowApi {
       }
       return wire;
     }
-    try{return await perform().timeout(timeout);}
+    try{return await perform().timeout(deadline);}
     on ApiFailure{rethrow;}
     catch(_){throw const ApiFailure(503,'CONNECTION_LOST');}
     finally{c.close(force:true);_clients.remove(c);}
@@ -173,6 +180,38 @@ class PresentFlowApi {
     _teacher(i);final m=base.meta;
     final w=await _send('DELETE','/v1/drafts/'+uuid(m.id),identity:i,body:{'expectedDraftVersion':m.version});
     if(w.status!=204||w.bytes.isNotEmpty)invalid();
+  }
+  String _importPath(DraftView d)=>'/v1/drafts/'+uuid(d.meta.id)+'/import-jobs';
+  Future<ImportCandidate?> getImport(Identity i,DraftView d)async{
+    _teacher(i);return ImportCandidate.parse(await _json('GET',_importPath(d),identity:i),d.meta.id);
+  }
+  Future<ImportCandidate> uploadImport(Identity i,DraftView d,Uint8List bytes)async{
+    _teacher(i);if(bytes.length>pptxMaxBytes)throw const ApiFailure(413,'PAYLOAD_TOO_LARGE');
+    if(bytes.isEmpty||d.meta.approved)throw const ApiFailure(422,'INVALID_INPUT');
+    final w=await _send('POST',_importPath(d),identity:i,pptx:bytes,draftVersion:d.meta.version,requestTimeout:const Duration(seconds:55));
+    if(w.status!=201||w.type!='application/json')invalid();
+    final c=ImportCandidate.parse(jsonDecode(utf8.decode(w.bytes)),d.meta.id);
+    if(c==null||c.sourceVersion!=d.meta.version||c.expired)invalid();
+    return c;
+  }
+  Future<void> cancelImport(Identity i,DraftView d,ImportCandidate c)async{
+    _teacher(i);if(c.revisionId!=d.meta.id)invalid();
+    final w=await _send('DELETE',_importPath(d),identity:i,body:{'importId':c.id});
+    if(w.status!=204||w.bytes.isNotEmpty)invalid();
+  }
+  Future<DraftView> applyImport(Identity i,DraftView d,ImportCandidate c,String mode)async{
+    _teacher(i);if(c.revisionId!=d.meta.id||!['append','replace'].contains(mode)||c.sourceVersion!=d.meta.version||c.expired||d.meta.approved)invalid();
+    final m=d.meta;
+    final result=DraftView.parse(await _json('POST',_importPath(d)+'/apply',identity:i,body:{'importId':c.id,'expectedDraftVersion':m.version,'mode':mode}),m.roomId,expectedId:m.id);
+    final expected=[if(mode=='append')...d.slides,...c.slides.map((s)=>s.slide)];
+    final old=d.slides.map((s)=>s.id).toSet();
+    if(!m.same(result.meta)||result.meta.source!=m.source||result.meta.approved||result.meta.version!=m.version+1||result.meta.title!=m.title||result.slides.length!=expected.length)invalid();
+    for(var j=0;j<expected.length;j++){
+      final e=expected[j],r=result.slides[j];
+      if(e.id!=null?r.id!=e.id:old.contains(r.id))invalid();
+      if(jsonEncode(e.withId(null).json)!=jsonEncode(r.withId(null).json))invalid();
+    }
+    return result;
   }
   Future<AssetBytes> asset(Identity i,String session,String id)async{
     final w=await _send('GET',_session(i,session,'assets/${uuid(id)}'),identity:i,limit:_maxAsset);

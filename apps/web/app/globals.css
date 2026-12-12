@@ -86,3 +86,14 @@
 .authoring-version>div{border-top:1px solid var(--border);padding-top:10px}
 @media(max-width:1050px){.authoring-grid{grid-template-columns:minmax(180px,1fr) minmax(0,2.5fr)}.authoring-inspector{grid-column:1/-1}}
 @media(max-width:680px){.authoring-grid,.authoring-compare{grid-template-columns:minmax(0,1fr)}.authoring-inspector{grid-column:auto}.authoring-slide-list{max-height:220px}.authoring-shell textarea,.authoring-shell input,.authoring-shell select{font-size:16px}.authoring-top .authoring-actions{width:100%}.authoring-stage{padding:14px;gap:6px}.authoring-stage h3{font-size:clamp(16px,5vw,24px)}}
+/* F002-07 private review, no raw document rendering. */
+.pptx-review-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:1rem;align-items:start;}
+.pptx-review-grid>*{min-width:0;overflow-wrap:anywhere;}
+.pptx-review-grid .authoring-slide-list{max-height:32rem;overflow:auto;}
+.pptx-private-notes{white-space:pre-wrap;overflow-wrap:anywhere;}
+.pptx-mode{min-width:0;border:0;padding:0;margin:0}
+.pptx-mode legend{padding:0;font-weight:700}
+.pptx-choice{display:flex;align-items:center;gap:12px;min-height:44px;line-height:1.5;overflow-wrap:anywhere;cursor:pointer}
+.pptx-choice:has(input:disabled){cursor:default;color:var(--muted)}
+.authoring-shell .pptx-choice input{flex:none;width:20px;height:20px;min-height:0;margin:0;padding:0;accent-color:var(--action)}
+@media(max-width:767px){.pptx-review-grid{grid-template-columns:minmax(0,1fr);}.pptx-review-grid .authoring-slide-list{max-height:12rem;}}
