@@ -51,7 +51,8 @@ jobs:
           flutter pub get --enforce-lockfile
           bash -n tool/ci/boot-android.sh
           bash -n tool/ci/smoke-android-apk.sh
-          python3 -m py_compile tool/ci/verify-device-evidence.py
+          python3 -m py_compile tool/ci/verify-device-evidence.py tool/ci/adb_reverse_guard.py
+          python3 -m unittest discover -s tool/ci -p 'test_adb_reverse_guard.py'
       - name: Build standalone debug APK (no credentials embedded)
         timeout-minutes: 17
         working-directory: apps/mobile
@@ -227,7 +228,7 @@ jobs:
     runs-on: ubuntu-24.04
     needs: [android-apk, android-input]
     if: github.event_name != 'workflow_dispatch' || !inputs.input_only
-    timeout-minutes: 65
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -375,7 +376,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/pf-browser" --no-save --no-package-lock playwright@1.51.1
           "$RUNNER_TEMP/pf-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Real Android and Chromium integration against shared Fastify/PostgreSQL/Socket.IO
-        timeout-minutes: 24
+        timeout-minutes: 32
         run: |
           set -euo pipefail
           export PF_E2E_FIXTURE="$RUNNER_TEMP/android-fixture.json"
@@ -386,7 +387,21 @@ jobs:
           HANDOFF_PID=""
           WEB_PID=""
           COORD_PID=""
-          trap 'kill "$API_PID" ${HANDOFF_PID:-} ${WEB_PID:-} ${COORD_PID:-} 2>/dev/null || true; rm -f "$PF_E2E_FIXTURE"' EXIT
+          WATCH_PID=""
+          GUARD_READY="$RUNNER_TEMP/pf-adb-watch.ready"
+          GUARD_STOP="$RUNNER_TEMP/pf-adb-watch.stop"
+          cleanup() {
+            rc=$?
+            trap - EXIT
+            if test -n "$WATCH_PID"; then
+              kill "$WATCH_PID" 2>/dev/null || true
+              wait "$WATCH_PID" 2>/dev/null || true
+            fi
+            kill "$API_PID" ${HANDOFF_PID:-} ${WEB_PID:-} ${COORD_PID:-} 2>/dev/null || true
+            rm -f "$PF_E2E_FIXTURE" "$GUARD_READY" "$GUARD_STOP"
+            exit "$rc"
+          }
+          trap cleanup EXIT
           for attempt in $(seq 1 60); do
             if test -s "$PF_E2E_FIXTURE"; then break; fi
             sleep 1
@@ -407,7 +422,7 @@ jobs:
           done
           curl --connect-timeout 2 --max-time 3 -fsS http://127.0.0.1:3100/ -o /dev/null
           export PF_MULTI_PROXY_READY="$RUNNER_TEMP/pf-multi-proxy.ready"
-          NODE_PATH="$RUNNER_TEMP/pf-browser/node_modules" timeout -k 10s 21m node apps/web/test/two-room-native.e2e.cjs > "$PF_ANDROID_EVIDENCE/multi-web.log" 2>&1 &
+          NODE_PATH="$RUNNER_TEMP/pf-browser/node_modules" timeout -k 10s 26m node apps/web/test/two-room-native.e2e.cjs > "$PF_ANDROID_EVIDENCE/multi-web.log" 2>&1 &
           COORD_PID=$!
           for attempt in $(seq 1 30); do
             if test -s "$PF_MULTI_PROXY_READY"; then break; fi
@@ -415,19 +430,34 @@ jobs:
             sleep 1
           done
           test -s "$PF_MULTI_PROXY_READY"
-          timeout -k 2s 12s adb -s emulator-5554 reverse tcp:3101 tcp:3103
-          timeout -k 2s 12s adb -s emulator-5554 reverse --list > "$PF_ANDROID_EVIDENCE/multi-reverse.txt"
-          grep -Fq 'tcp:3101 tcp:3103' "$PF_ANDROID_EVIDENCE/multi-reverse.txt"
+          # Actual mapping-loss proof before client assertions; during MC
+          # offline the watcher checks only mappings, never enables the proxy.
+          rm -f "$GUARD_READY" "$GUARD_STOP"
+          GUARD="$GITHUB_WORKSPACE/apps/mobile/tool/ci/adb_reverse_guard.py"
+          timeout -k 2s 240s python3 "$GUARD" preflight 2>&1 | tee "$PF_ANDROID_EVIDENCE/adb-transport.log"
+          python3 "$GUARD" watch --ready "$GUARD_READY" --stop "$GUARD_STOP" >> "$PF_ANDROID_EVIDENCE/adb-transport.log" 2>&1 &
+          WATCH_PID=$!
+          for attempt in $(seq 1 45); do
+            if test -s "$GUARD_READY"; then break; fi
+            kill -0 "$WATCH_PID"
+            sleep 1
+          done
+          test -s "$GUARD_READY"
           cd apps/mobile
           timeout -k 15s 20m flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d emulator-5554 --dart-define=PF_MULTI_CLIENT=true --dart-define=PF_API_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_SOCKET_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_ALLOW_DEV_HTTP=true --dart-define=PF_NATIVE_TEST_ORIGIN=http://127.0.0.1:3102 2>&1 | sed -uE 's/pfg1_[A-Za-z0-9_-]+/[REDACTED]/g; s/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[REDACTED]/g' | tee "$PF_ANDROID_EVIDENCE/flutter-drive.log"
           grep -Fq 'PF_DEVICE_FIXTURE: HTTP 200 from disposable loopback handoff' "$PF_ANDROID_EVIDENCE/flutter-drive.log"
           wait "$COORD_PID"
+          touch "$GUARD_STOP"
+          wait "$WATCH_PID"
+          WATCH_PID=""
+          grep -Fq 'PF_ADB_PREFLIGHT_PASS:' "$PF_ANDROID_EVIDENCE/adb-transport.log"
+          grep -Fq 'PF_ADB_WATCH_PASS:' "$PF_ANDROID_EVIDENCE/adb-transport.log"
           grep -Fq 'PF_MULTI_NATIVE_PASS:' "$PF_ANDROID_EVIDENCE/flutter-drive.log"
           grep -Fq 'PF_MULTI_WEB_PASS:' "$PF_ANDROID_EVIDENCE/multi-web.log"
           printf '%s\n' 'flutter drive exited 0' > "$PF_ANDROID_EVIDENCE/integration.ok"
       - name: Collect filtered native device logs
         if: always()
-        timeout-minutes: 2
+        timeout-minutes: 3
         run: |
           mkdir -p "$PF_ANDROID_EVIDENCE"
           if test -f "$RUNNER_TEMP/pf-device-api.log"; then
@@ -442,6 +472,11 @@ jobs:
             if test -r /sys/fs/cgroup/memory.events; then cat /sys/fs/cgroup/memory.events; fi
             timeout -k 2s 5s sudo dmesg --color=never 2>/dev/null | grep -Ei 'out of memory|oom-kill|killed process|qemu.*segfault' | tail -n 50 || true
             timeout -k 2s 8s adb devices -l || true
+            timeout -k 2s 8s adb -s emulator-5554 get-state || true
+            timeout -k 2s 8s adb -s emulator-5554 reverse --list || true
+            timeout -k 2s 8s adb -s emulator-5554 forward --list || true
+            timeout -k 2s 8s adb -s emulator-5554 shell pidof vn.presentflow.presentflow_mobile || true
+            timeout -k 2s 8s adb -s emulator-5554 shell getprop sys.boot_completed || true
           } > "$PF_ANDROID_EVIDENCE/runner-final.txt" 2>&1
           if test -f "$PF_BOOT_EVIDENCE/emulator.log"; then
             tail -n 4000 "$PF_BOOT_EVIDENCE/emulator.log" | sed -E 's/pfg1_[A-Za-z0-9_-]+/[REDACTED]/g; s/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[REDACTED]/g' > "$PF_ANDROID_EVIDENCE/emulator-final.log"

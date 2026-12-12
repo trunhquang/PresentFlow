@@ -14,3 +14,5 @@ Entry gate: final F001-19 review/merge; approved S04/S05 Web and Flutter authori
 Proposed API design and resource limits must be reviewed in A; no implementation or approved architecture change is claimed. Treat provider credentials, imported files and generated text as sensitive. Track estimated token cost/latency without publishing fabricated metrics. If provider access missing, mark real-provider acceptance BLOCKED, not PASS. Avoid broad dependency upgrades until justified.
 
 F002-01: proposed limits, contract and UI wireflows are in [clarification](clarification.md); user approval is required before phases B–F. Do not claim real AI or PPTX parsing from mock tests.
+
+F002-01 design/initial limits approved, PR21 merged bc918c5. Phase B begins with additive migration 006 and versioned private DTO contract; [schema-contract](schema-contract.md). Provider model/account evaluation still required before F002-08.

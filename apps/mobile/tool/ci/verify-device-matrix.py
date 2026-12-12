@@ -7,6 +7,8 @@ from pathlib import Path
 import struct
 import sys
 import zlib
+import re
+from adb_reverse_guard import validate_transport
 
 root = Path(sys.argv[1])
 commit = os.environ["PF_CHECKOUT_SHA"]
@@ -85,7 +87,14 @@ for profile in ("phone", "tablet"):
             assert entry["file"].startswith(prefix+f"{i:02}-") and "/" not in entry["file"]
             verify_png(directory / entry["file"],entry)
     assert len({x["sha256"] for x in multi["nativeScreenshots"]+multi["webScreenshots"]}) == 12
+    transport_sha = validate_transport(directory, commit, profile)
+    assert manifest["adb_transport_manifest_sha256"] == transport_sha
+    attempts = re.findall(r"PF_DEVICE_FIXTURE_ATTEMPT: ([1-4])/4", log)
+    assert attempts == [str(i) for i in range(1,len(attempts)+1)] and 1 <= len(attempts) <= 4
+    assert manifest["fixture_attempts"] == len(attempts)
+    assert "PF_DEVICE_FIXTURE: HTTP 200 from disposable loopback handoff" in log
     profiles.append({"profile":profile,"multi_client_cases":len(multi["cases"]),
+                     "adb_transport_manifest_sha256":transport_sha,"fixture_attempts":len(attempts),
                      "multi_client_screenshots":12,"multi_client_manifest_sha256":hashlib.sha256(multi_path.read_bytes()).hexdigest(),
                      "acceptance_screenshots":len(screenshots),
                      "resource_diagnostics":len(diagnostics),
@@ -94,7 +103,9 @@ assert sum(p["acceptance_screenshots"] for p in profiles) == 22
 summary = {"status":"PASS","commit":commit,"profiles":profiles,
            "acceptance_screenshots":22,"acceptance_manifests":2,"resource_diagnostic_screenshots":4,
            "multi_client_cases_per_profile":9,"multi_client_screenshots":24,"multi_client_manifests":2,
+           "adb_transport_manifests":2,"adb_preflight_manifests":2,
            "device_type":"Android emulator, not physical"}
 (root / "acceptance-matrix.json").write_text(json.dumps(summary,indent=2)+"\n")
 print("PF_MATRIX_PASS: 22 acceptance PNGs, 2 acceptance.json, 4 resource diagnostic PNGs")
 print("PF_MULTI_MATRIX_PASS: 9 cross-client cases per profile, 24 cross-client PNGs, 2 multi-client manifests")
+print("PF_ADB_TRANSPORT_MATRIX_PASS: both profiles, controlled loss + real device health + bounded watch")

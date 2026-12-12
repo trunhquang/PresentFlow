@@ -53,13 +53,13 @@ export class RoomSessionService {
         'SELECT id,name FROM rooms WHERE owner_user_id=$1 ORDER BY created_at DESC,id LIMIT 101 FOR SHARE',[owner]);
       const selected=rooms.rows.slice(0,100),ids=selected.map(r=>r.id);
       const revisions=await db.query<{id:string;room_id:string;title:string;revision:number}>(`
-        SELECT v.id,v.room_id,d.title,v.revision FROM deck_revisions v
+        SELECT v.id,v.room_id,COALESCE(v.revision_title,d.title) AS title,v.revision FROM deck_revisions v
         JOIN decks d ON (d.id,d.room_id)=(v.deck_id,v.room_id)
         WHERE v.room_id=ANY($1::uuid[]) AND v.approved_at IS NOT NULL
         ORDER BY v.approved_at DESC,v.id LIMIT 201
       `,[ids]);
       const active=await db.query<{id:string;room_id:string;title:string}>(`
-        SELECT s.id,s.room_id,d.title FROM sessions s
+        SELECT s.id,s.room_id,COALESCE(v.revision_title,d.title) AS title FROM sessions s
         JOIN memberships m ON (m.session_id,m.room_id)=(s.id,s.room_id)
         JOIN deck_revisions v ON (v.id,v.room_id)=(s.deck_revision_id,s.room_id)
         JOIN decks d ON (d.id,d.room_id)=(v.deck_id,v.room_id)
