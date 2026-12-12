@@ -39,7 +39,9 @@ export function registerImportRoutes(app:FastifyInstance,service:AuthoringServic
       // If body parsing fails/aborts, the route handler will never run.
       let handling=false;
       started.set(request,()=>{handling=true;});
-      reply.raw.once('close',()=>{if(!handling){active=false;versions.delete(request);}});
+      const release=()=>{if(!handling&&versions.has(request)){active=false;versions.delete(request);}};
+      reply.raw.once('close',release);
+      request.raw.once('aborted',release);
     }else if(['POST','DELETE'].includes(request.method)&&!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type']??''))throw new AuthError(415,'UNSUPPORTED_MEDIA_TYPE');
   });
   const started=new WeakMap<FastifyRequest,()=>void>();

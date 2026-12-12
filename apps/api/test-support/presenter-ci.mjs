@@ -12,6 +12,7 @@ import {AuthService} from '../dist/src/auth/service.js';
 import {createOidcVerifier} from '../dist/src/auth/oidc.js';
 import {FileAssetStore,contentKey} from '../dist/src/resources/store.js';
 import {buildServer} from '../dist/src/server.js';
+import {configuredPptxParser} from '../dist/src/pptx/adapter.js';
 
 const url=process.env.TEST_DATABASE_URL,fixture=process.env.PF_E2E_FIXTURE;
 if(process.env.CI!=='true'||!url||!fixture||new URL(url).pathname!=='/presentflow_test'||new URL(url).hostname!=='127.0.0.1')throw Error('CI disposable DB required');
@@ -75,7 +76,7 @@ await seed(host.id,'','DRAFT_NOT_VISIBLE',false,deck.room);
 const other=await seed(foreign.id,'FOREIGN_ROOM','FOREIGN_DECK');
 const mobileWorkshop=process.env.PF_MOBILE_WORKSHOP==='true';
 const notesDeck=await seed(host.id,mobileWorkshop?'Workshop sản phẩm':'Notes Lab',mobileWorkshop?'Product Roadmap Workshop':'Ghi chú & tài liệu',true,undefined,true);
-const {app}=buildServer({pool,auth,joinKey:randomBytes(32),enableRoomSessions:true,enableSlideAssets:true,assetStore:await FileAssetStore.open(root),enableRealtime:true,enablePrivateNotes:true,enableAuthoring:process.env.PF_AUTHORING_CI==='true'});
+const {app}=buildServer({pool,auth,joinKey:randomBytes(32),enableRoomSessions:true,enableSlideAssets:true,assetStore:await FileAssetStore.open(root),enableRealtime:true,enablePrivateNotes:true,enableAuthoring:process.env.PF_AUTHORING_CI==='true',pptxParser:process.env.PF_AUTHORING_CI==='true'?configuredPptxParser(process.env):undefined});
 // CI-only response tracing: route labels, status and entitlement boolean.
 // Never log token, user ID, response body, notes, join code or headers.
 if(mobileWorkshop)app.addHook('onSend',async(request,reply,payload)=>{

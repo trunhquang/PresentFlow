@@ -167,6 +167,8 @@ export class AuthoringService {
     const revisionId=id(value);return this.transaction(principal,async(db,owner)=>{
       await this.importable(db,owner,revisionId,version);
       if(await this.hasImport(db,owner,revisionId))throw conflict('IMPORT_PENDING');
+      const count=await db.query<{n:number}>('SELECT count(*)::int n FROM private_pptx_imports WHERE owner_user_id=$1 AND expires_at>clock_timestamp()',[owner]);
+      if(count.rows[0]!.n>=3)throw new AuthError(429,'IMPORT_QUOTA');
     });
   }
   async stageImport(principal:Principal,value:unknown,version:number,extracted:Extracted):Promise<Candidate>{
