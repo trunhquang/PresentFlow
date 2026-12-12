@@ -35,26 +35,8 @@ void main(){
     expect(rebased.slides.first.id,isNull);expect(rebased.slides.first.body,'Later');
     expect(()=>ack.rebase(fixtureDraft(version:3,approved:true)),throwsFormatException);
   });
-  testWidgets('phone and tablet layout, text scale 2 and keyboard-safe save', (t)async{
-    final api=AuthoringFixtureApi();final id=await api.authenticateTeacher('teacher.test.token');
-    try{
-      for(final size in [const Size(390,844),const Size(800,960),const Size(844,390)]){
-        final width=size.width;
-        await t.binding.setSurfaceSize(size);
-        await t.pumpWidget(MaterialApp(home:MediaQuery(data:MediaQueryData(size:size,textScaler:TextScaler.linear(2)),child:DraftEditor(key:ValueKey(width),api:api,identity:id,initial:api.current))));
-        await t.pump();
-        expect(find.byKey(ValueKey(width>=768?'author-wide':'author-compact')),findsOneWidget);
-        if(width<768){await t.tap(find.byKey(const ValueKey('author-edit-tab')));await t.pump();}
-        final field=find.byKey(const ValueKey('author-slide-body'));
-        await t.ensureVisible(field);await t.enterText(field,'Updated at '+width.toString());await t.pump();
-        expect(find.byKey(const ValueKey('author-save')).hitTestable(),findsOneWidget);
-        await t.pump(const Duration(milliseconds:1000));await t.pumpAndSettle();
-        expect(api.current.slides.single.body,'Updated at '+width.toString());
-        expect(t.takeException(),isNull);
-        await t.pumpWidget(const SizedBox.shrink());await t.pump();
-      }
-    }finally{await t.pumpWidget(const SizedBox.shrink());await t.binding.setSurfaceSize(null);id.clear();api.close();}
-  });
+  // Original 2x loop retained as independent instrumented cases in
+  // authoring_overflow_probe_test.dart (FIX-40/42).
   testWidgets('lost committed response pauses; authoritative adoption does not duplicate write',(t)async{
     final api=AuthoringFixtureApi();final id=await api.authenticateTeacher('teacher.test.token');
     try{
