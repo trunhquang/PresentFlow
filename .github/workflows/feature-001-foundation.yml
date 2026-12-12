@@ -317,6 +317,20 @@ jobs:
           docker image inspect --format '{{.Id}}' presentflow-pptx-acceptance:ci > "$out/image-id.txt"
           bash services/pptx-worker/run-isolated.sh acceptance presentflow-pptx-acceptance:ci > "$out/worker-result.json" 2> "$out/worker-stderr.log"
           test ! -s "$out/worker-stderr.log"
+          # Exercise the actual runtime image (no tests packaged), not just
+          # subprocesses from the acceptance image. Only synthetic bytes.
+          docker build --target runtime -t presentflow-pptx-runtime:ci services/pptx-worker
+          docker image inspect --format '{{.Id}}' presentflow-pptx-runtime:ci > "$out/runtime-image-id.txt"
+          python3 -B -c 'import sys; sys.path.insert(0,"services/pptx-worker"); from tests import archive,package; sys.stdout.buffer.write(archive(package()))' > "$out/synthetic-education.pptx"
+          bash services/pptx-worker/run-isolated.sh worker presentflow-pptx-runtime:ci < "$out/synthetic-education.pptx" > "$out/runtime-result.json" 2> "$out/runtime-stderr.log"
+          test ! -s "$out/runtime-stderr.log"
+          if printf 'not a pptx' | bash services/pptx-worker/run-isolated.sh worker presentflow-pptx-runtime:ci > "$out/runtime-rejected.json" 2> "$out/runtime-rejected-stderr.log"; then
+            echo 'Invalid runtime input was accepted' >&2
+            exit 1
+          else
+            test "$?" -eq 2
+          fi
+          test ! -s "$out/runtime-rejected-stderr.log"
           python3 services/pptx-worker/verify-evidence.py "$out" "$GITHUB_SHA"
       - uses: actions/upload-artifact@v4
         if: always()

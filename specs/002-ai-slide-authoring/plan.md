@@ -22,3 +22,5 @@ F002-02 schema accepted PR22. F002-03 implements private opt-in authoring HTTP w
 F002-03 accepted in API scope, merged 37d1b9f. F002-04 implementation and WE-01–10 submitted after approved S04/S05 design. [Web editor contract](web-slide-editor.md). Client/bridge flags default off, real browser evidence required. F002-05 starts only after Web acceptance; all existing regression gates retained.
 
 F002-04 accepted and merged PR24 774809c, 10/10 CI. F002-05 native UI, strict DTO/CAS reconciliation, real Phone/Tablet backend E2E and separate real Android editor IME gate submitted. [Native editor acceptance](native-slide-editor.md). No new migrations/dependencies. F002-06 after F002-05 review/merge; iOS/physical device and accessibility gates remain.
+
+F002-05 accepted and merged PR25 df31eba with 103 PNGs and 19 manifests; FIX-40–44 closed. F002-06 isolated Python ZIP/OPC/XML parser and container acceptance submitted. Keep runtime private/no network, no API or UI upload until F002-07; [parser contract](secure-pptx-parser.md). Existing Web/native/DB regression remains mandatory.

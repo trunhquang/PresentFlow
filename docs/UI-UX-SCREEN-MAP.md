@@ -62,3 +62,5 @@ See [F002-01 clarification and acceptance states](../specs/002-ai-slide-authorin
 F002-01 design approved in PR21. S04/S05 Web manual/paste and editor implemented in F002-04 (pending CI); [Web authoring contract](../specs/002-ai-slide-authoring/web-slide-editor.md). AI/PPTX are clearly unavailable in this increment; native authoring remains F002-05. Keep original design references and full P0 gates.
 
 S04/S05 Web accepted PR24. Native S04/S05 manual/paste implemented per approved Flutter wireflow, pending F002-05 CI: compact outline/edit/preview, wide two-pane, keyboard-safe sticky save, conflict compare and explicit approve/clone. [Native acceptance](../specs/002-ai-slide-authoring/native-slide-editor.md). AI/PPTX unavailable in this increment; no full feature acceptance.
+
+Native S04/S05 accepted PR25, FIX-40–44 2x widget evidence. F002-06 has no UI changes; secure parser produces review candidates only. Actual picker/upload/review/errors and fidelity warning UI remain F002-07. [Parser contract](../specs/002-ai-slide-authoring/secure-pptx-parser.md).

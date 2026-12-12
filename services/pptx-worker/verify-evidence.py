@@ -52,16 +52,31 @@ assert r["samples"]["fidelity"]["result"]["slides"][0]["title"]=="Slide 1"
 assert r["samples"]["fidelity"]["result"]["slides"][0]["body"]=="x"*201+"\nBody"
 image=(root/"image-id.txt").read_text().strip()
 assert re.fullmatch(r"sha256:[0-9a-f]{64}",image)
+runtime_image=(root/"runtime-image-id.txt").read_text().strip()
+assert re.fullmatch(r"sha256:[0-9a-f]{64}",runtime_image) and runtime_image!=image
+runtime_bytes=(root/"runtime-result.json").read_bytes()
+runtime_result=json.loads(runtime_bytes)
+sample=r["samples"]["education"]["result"]
+assert runtime_result["status"]=="OK" and runtime_result["requiresReview"] is True
+assert runtime_result["slides"]==sample["slides"] and runtime_result["warnings"]==sample["warnings"]
+fixture_bytes=(root/"synthetic-education.pptx").read_bytes()
+assert runtime_result["stats"]["compressedBytes"]==len(fixture_bytes)
+assert json.loads((root/"runtime-rejected.json").read_bytes())=={"status":"REJECTED","code":"INVALID_ZIP"}
+assert all(not (root/p).read_bytes() for p in ("worker-stderr.log","runtime-stderr.log","runtime-rejected-stderr.log"))
 source={}
 for path in ("parser.py","worker.py","tests.py","Dockerfile","run-isolated.sh","verify-evidence.py"):
     source[path]=hashlib.sha256(Path("services/pptx-worker",path).read_bytes()).hexdigest()
 manifest={"status":"PASS","feature":"F002-06","checkout":checkout,"caseCount":46,
           "validAccepted":expected.count("OK"),"unsafeRejected":len(expected)-expected.count("OK"),
           "cases":r["cases"],"sandbox":s,"limits":limits,"runtime":r["runtime"],
-          "imageId":image,"sourceSha256":source,"resultSha256":hashlib.sha256(raw).hexdigest(),
+          "imageId":image,"runtimeImageId":runtime_image,"runtimeCliVerified":True,
+          "runtimeFixtureSha256":hashlib.sha256(fixture_bytes).hexdigest(),
+          "runtimeResultSha256":hashlib.sha256(runtime_bytes).hexdigest(),
+          "sourceSha256":source,"resultSha256":hashlib.sha256(raw).hexdigest(),
           "sampleContexts":["education","workshop","fidelity"],"wallAlarmObservedMs":r["cases"][41]["elapsedMs"],
           "scope":"Isolated parser spike. No upload route, storage, draft mutation, UI, AI or full PowerPoint fidelity."}
 (root/"pptx-parser-acceptance.json").write_text(json.dumps(manifest,indent=2,ensure_ascii=False)+"\n")
 print("PF_PPTX_PARSER_PASS cases=46 valid="+str(manifest["validAccepted"])+" rejected="+str(manifest["unsafeRejected"]))
 print("PF_PPTX_SANDBOX_PASS: no network, unprivileged, read-only, 256MiB, observed worker limits and wall alarm")
+print("PF_PPTX_RUNTIME_CLI_PASS: separate runtime image accepted synthetic PPTX and rejected invalid bytes")
 print("PF_PPTX_EVIDENCE_VERIFIED: exact checkout and actual worker results")
