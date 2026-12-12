@@ -1,0 +1,867 @@
+{
+  "schemaVersion": 1,
+  "feature": "001",
+  "reviewDate": "2026-12-12",
+  "scope": "Feature 001 bounded CI acceptance, not full PRD/MVP/production",
+  "baseline": {
+    "pr": 19,
+    "head": "9a0742dc90d88dda3809b088f3dfb462ff9629cf",
+    "checkout": "5b08bdb33f92cc9de7a09131b60703b45739dc7b",
+    "mergedMain": "56119574f15b32aa0398067c6447f0af79c780cd",
+    "foundationRun": 48926525084,
+    "foundationAttempt": 1,
+    "androidRun": 48926525093,
+    "androidAttempt": 3,
+    "foundationJobsPassed": 4,
+    "androidJobsPassed": 6,
+    "apiTestsPassed": 103,
+    "apiTestsFailed": 0,
+    "apiTestsSkipped": 0,
+    "webStateTestsPassed": 7,
+    "transactionGroups": 9,
+    "observedLockQueues": 6,
+    "securityGroups": 12,
+    "securityCounts": {
+      "httpAllowed": 145,
+      "httpDenied": 225,
+      "assetDenialsBeforeRead": 59,
+      "socketAllowed": 23,
+      "socketDenied": 17,
+      "socketFramesVerified": 59,
+      "forgedEventsRejected": 5,
+      "unauthorizedAssetStoreReads": 0
+    },
+    "crossClientGroupsPerProfile": 9,
+    "deviceScreenshots": 50,
+    "deviceManifests": 5,
+    "deviceProfiles": [
+      {
+        "profile": "phone",
+        "attempt": 2,
+        "manifestSha256": "0bff62660b6ee70ff130799720a2e2cea9b6d92efdef0e419cd0f257de011ddb",
+        "multiManifestSha256": "1e043746b521023a82e6db213d455ea465578ef9df8adb0d2f9e009936eadddf",
+        "interruptedSockets": 2,
+        "newTcpConnections": 8
+      },
+      {
+        "profile": "tablet",
+        "attempt": 3,
+        "manifestSha256": "7dfdf5b624f86fa5387ab0fdb25f29f192a7d0fff8d1a10a7b633074375698a5",
+        "multiManifestSha256": "cbd936dad8e7eb514728f6228721a23a2988c1bd184f626fbd4632e81eb5b062",
+        "interruptedSockets": 2,
+        "newTcpConnections": 8
+      }
+    ],
+    "postgres": "17.12",
+    "deviceType": "Android emulator, not physical"
+  },
+  "requirements": [
+    {
+      "id": "R01",
+      "requirement": "Paste/type content into editable slides",
+      "priority": "P0",
+      "feature": "002",
+      "status": "NOT_IMPLEMENTED",
+      "implementation": [],
+      "tests": [],
+      "evidence": [],
+      "remaining": "002: editable authoring UI and persisted draft APIs; current title/body seed model is not an editor."
+    },
+    {
+      "id": "R02",
+      "requirement": "AI condense/split and suggest notes",
+      "priority": "P0",
+      "feature": "002",
+      "status": "NOT_IMPLEMENTED",
+      "implementation": [],
+      "tests": [],
+      "evidence": [],
+      "remaining": "002: structured AI condense/split and note suggestions; no real provider call."
+    },
+    {
+      "id": "R03",
+      "requirement": "AI draft from topic, audience, slide count",
+      "priority": "P0",
+      "feature": "002",
+      "status": "NOT_IMPLEMENTED",
+      "implementation": [],
+      "tests": [],
+      "evidence": [],
+      "remaining": "002: topic/audience/count generation; human review and exact count."
+    },
+    {
+      "id": "R04",
+      "requirement": "PPTX import editable titles/text; warn unsupported layouts",
+      "priority": "P0",
+      "feature": "002",
+      "status": "NOT_IMPLEMENTED",
+      "implementation": [],
+      "tests": [],
+      "evidence": [],
+      "remaining": "002: safe PPTX upload/parser, editable text and explicit fidelity warning."
+    },
+    {
+      "id": "R05",
+      "requirement": "AI rewrite/extend imported text",
+      "priority": "P0",
+      "feature": "002",
+      "status": "NOT_IMPLEMENTED",
+      "implementation": [],
+      "tests": [],
+      "evidence": [],
+      "remaining": "002: AI rewrite/extend imported text; version conflict and review."
+    },
+    {
+      "id": "R06",
+      "requirement": "AI quiz from selected slides with options, correct answer, explanation, source slide/version",
+      "priority": "P0",
+      "feature": "003",
+      "status": "NOT_IMPLEMENTED",
+      "implementation": [],
+      "tests": [],
+      "evidence": [],
+      "remaining": "003: quiz generation with private answer/explanation and source revision."
+    },
+    {
+      "id": "R07",
+      "requirement": "Presenter edits/approves AI drafts; no auto publication",
+      "priority": "P0",
+      "feature": "003",
+      "status": "NOT_IMPLEMENTED",
+      "implementation": [],
+      "tests": [],
+      "evidence": [],
+      "remaining": "003: edit/approve AI quiz drafts; F001 immutable approved revision is a foundation only, not AI review."
+    },
+    {
+      "id": "R08",
+      "requirement": "Title/content/quiz templates",
+      "priority": "P0",
+      "feature": "002",
+      "status": "NOT_IMPLEMENTED",
+      "implementation": [],
+      "tests": [],
+      "evidence": [],
+      "remaining": "002: title/content/quiz slide template support; actual quiz lifecycle remains 005."
+    },
+    {
+      "id": "R09",
+      "requirement": "Multiple rooms, isolation and role authorization",
+      "priority": "P0",
+      "feature": "001",
+      "status": "PASS_CI",
+      "implementation": [
+        "apps/api/src/auth/service.ts",
+        "apps/api/src/auth/credentials.ts",
+        "apps/api/src/sessions/service.ts",
+        "apps/api/src/sessions/routes.ts",
+        "apps/api/src/db/migrations/001_foundation.sql",
+        "apps/api/src/realtime/dispatcher.ts",
+        "apps/web/app/teacher.tsx",
+        "apps/mobile/lib/presentation/teacher.dart"
+      ],
+      "tests": [
+        "apps/api/test/auth.test.ts",
+        "apps/api/test/sessions.test.ts",
+        "apps/api/test/security-acceptance.ts",
+        "apps/web/test/two-room-native.e2e.cjs",
+        "apps/mobile/integration_test/app_test.dart"
+      ],
+      "evidence": [
+        "E02",
+        "E03",
+        "E07",
+        "E08",
+        "E09"
+      ],
+      "remaining": "Room/session/membership isolation in CI only; organization tenancy, external IdP and production deployment not claimed."
+    },
+    {
+      "id": "R10",
+      "requirement": "Presenter next/previous/jump",
+      "priority": "P0",
+      "feature": "001",
+      "status": "PASS_CI",
+      "implementation": [
+        "apps/api/src/sessions/service.ts",
+        "apps/api/src/db/migrations/001_foundation.sql",
+        "apps/api/src/db/migrations/003_revision_immutability.sql",
+        "apps/web/app/teacher.tsx",
+        "apps/mobile/lib/presentation/teacher.dart",
+        "apps/api/src/realtime/dispatcher.ts"
+      ],
+      "tests": [
+        "apps/api/test/slide-release.test.ts",
+        "apps/api/test/transaction-acceptance.test.ts",
+        "apps/web/test/presenter.e2e.cjs",
+        "apps/web/test/two-room-native.e2e.cjs",
+        "apps/mobile/integration_test/app_test.dart"
+      ],
+      "evidence": [
+        "E01",
+        "E03",
+        "E07",
+        "E08",
+        "E09"
+      ],
+      "remaining": "Actual next/previous/jump, receipt replay and rollback. No production latency/load claim."
+    },
+    {
+      "id": "R11",
+      "requirement": "Private notes/next slide/outline",
+      "priority": "P0",
+      "feature": "004",
+      "status": "PARTIAL",
+      "implementation": [
+        "apps/api/src/resources/service.ts",
+        "apps/web/app/teacher.tsx",
+        "apps/mobile/lib/presentation/teacher.dart"
+      ],
+      "tests": [
+        "apps/api/test/slide-assets.test.ts",
+        "apps/api/test/security-acceptance.ts",
+        "apps/web/test/presenter.e2e.cjs",
+        "apps/mobile/integration_test/app_test.dart"
+      ],
+      "evidence": [
+        "E02",
+        "E03",
+        "E07",
+        "E08"
+      ],
+      "remaining": "Host private current notes/next/outline implemented and verified. Full three-screen role UI/network T04 acceptance remains Feature 004."
+    },
+    {
+      "id": "R12",
+      "requirement": "Independent read-only projector",
+      "priority": "P0",
+      "feature": "004",
+      "status": "PARTIAL",
+      "implementation": [
+        "apps/api/src/auth/service.ts",
+        "apps/api/src/resources/service.ts",
+        "apps/api/src/sessions/service.ts"
+      ],
+      "tests": [
+        "apps/api/test/auth.test.ts",
+        "apps/api/test/slide-assets.test.ts",
+        "apps/api/test/security-acceptance.ts"
+      ],
+      "evidence": [
+        "E02"
+      ],
+      "remaining": "Projector base role current-only via trusted fixture; dedicated projector route, pairing, display and physical validation remain 004/007."
+    },
+    {
+      "id": "R13",
+      "requirement": "Session QR/link, late join snapshot",
+      "priority": "P0",
+      "feature": "004",
+      "status": "PARTIAL",
+      "implementation": [
+        "apps/api/src/auth/credentials.ts",
+        "apps/api/src/sessions/service.ts",
+        "apps/web/app/teacher.tsx",
+        "apps/web/app/join/participant.tsx",
+        "apps/mobile/lib/presentation/teacher.dart",
+        "apps/mobile/lib/presentation/participant.dart"
+      ],
+      "tests": [
+        "apps/api/test/sessions.test.ts",
+        "apps/web/test/participant.e2e.cjs",
+        "apps/web/test/two-room-native.e2e.cjs",
+        "apps/mobile/integration_test/app_test.dart"
+      ],
+      "evidence": [
+        "E04",
+        "E07",
+        "E08"
+      ],
+      "remaining": "Random bounded code and late join verified. QR scan and production join URL/deep link on phones remain 004."
+    },
+    {
+      "id": "R14",
+      "requirement": "Participant follow/review/return to live; locked future",
+      "priority": "P0",
+      "feature": "001",
+      "status": "PASS_CI",
+      "implementation": [
+        "apps/api/src/sessions/service.ts",
+        "apps/api/src/resources/service.ts",
+        "apps/api/src/realtime/dispatcher.ts",
+        "apps/web/app/join/participant.tsx",
+        "apps/web/app/join/sync.ts",
+        "apps/mobile/lib/presentation/participant.dart",
+        "apps/mobile/lib/application/participant.dart",
+        "apps/mobile/lib/domain/release.dart"
+      ],
+      "tests": [
+        "apps/api/test/slide-release.test.ts",
+        "apps/api/test/realtime.test.ts",
+        "apps/api/test/security-acceptance.ts",
+        "apps/web/test/participant.e2e.cjs",
+        "apps/web/test/participant-state.test.mjs",
+        "apps/mobile/test/domain_test.dart",
+        "apps/mobile/test/native_integration_test.dart",
+        "apps/mobile/integration_test/app_test.dart",
+        "apps/web/test/two-room-native.e2e.cjs"
+      ],
+      "evidence": [
+        "E01",
+        "E02",
+        "E04",
+        "E07",
+        "E08",
+        "E09"
+      ],
+      "remaining": "Released-only review/follow/return live, actual reconnect, skipped slides locked. Bounded synthetic scenario; physical devices deferred."
+    },
+    {
+      "id": "R15",
+      "requirement": "Private workspace with live mini-stage, released files/notes/exercise",
+      "priority": "P0",
+      "feature": "001",
+      "status": "PARTIAL",
+      "implementation": [
+        "apps/api/src/notes/service.ts",
+        "apps/api/src/resources/service.ts",
+        "apps/web/app/join/use-notes.ts",
+        "apps/web/app/join/materials.tsx",
+        "apps/web/app/join/participant.tsx",
+        "apps/mobile/lib/application/notes.dart",
+        "apps/mobile/lib/presentation/participant.dart"
+      ],
+      "tests": [
+        "apps/api/test/private-notes.test.ts",
+        "apps/api/test/security-acceptance.ts",
+        "apps/web/test/notes-materials.e2e.cjs",
+        "apps/mobile/test/domain_test.dart",
+        "apps/mobile/test/widget_test.dart",
+        "apps/web/test/two-room-native.e2e.cjs",
+        "apps/mobile/integration_test/app_test.dart"
+      ],
+      "evidence": [
+        "E02",
+        "E05",
+        "E06",
+        "E07",
+        "E08"
+      ],
+      "remaining": "Notes/materials/mini-stage/draft retained within running client verified. Exercise/quiz workspace (003/005), crash/restart durability and physical two-phone T06 not accepted."
+    },
+    {
+      "id": "R16",
+      "requirement": "Quiz, questions, hand raise, reactions/ping",
+      "priority": "P0",
+      "feature": "005",
+      "status": "NOT_IMPLEMENTED",
+      "implementation": [],
+      "tests": [],
+      "evidence": [],
+      "remaining": "005: quiz, questions, hand raise, reactions/ping."
+    },
+    {
+      "id": "R17",
+      "requirement": "Questions private to host until moderation",
+      "priority": "P0",
+      "feature": "005",
+      "status": "NOT_IMPLEMENTED",
+      "implementation": [],
+      "tests": [],
+      "evidence": [],
+      "remaining": "005: moderator-only questions before publish."
+    },
+    {
+      "id": "R18",
+      "requirement": "Open/close/publish quiz separate",
+      "priority": "P0",
+      "feature": "005",
+      "status": "NOT_IMPLEMENTED",
+      "implementation": [],
+      "tests": [],
+      "evidence": [],
+      "remaining": "005: open/close/publish separate transitions."
+    },
+    {
+      "id": "R19",
+      "requirement": "Private aggregate and host-selected public chart",
+      "priority": "P0",
+      "feature": "005",
+      "status": "NOT_IMPLEMENTED",
+      "implementation": [],
+      "tests": [],
+      "evidence": [],
+      "remaining": "005: private aggregate and explicit public result chart."
+    },
+    {
+      "id": "R20",
+      "requirement": "Deduplicate submissions; reject after close",
+      "priority": "P0",
+      "feature": "005",
+      "status": "NOT_IMPLEMENTED",
+      "implementation": [],
+      "tests": [],
+      "evidence": [],
+      "remaining": "005: unique submission, idempotency, post-close rejection."
+    },
+    {
+      "id": "R21",
+      "requirement": "Presenter adapts presentation, discussion and retest",
+      "priority": "P0",
+      "feature": "006",
+      "status": "NOT_IMPLEMENTED",
+      "implementation": [],
+      "tests": [],
+      "evidence": [],
+      "remaining": "006: adaptation, moderated discussion and retest."
+    },
+    {
+      "id": "R22",
+      "requirement": "Role-specific payloads and controls",
+      "priority": "P0",
+      "feature": "004",
+      "status": "PARTIAL",
+      "implementation": [
+        "apps/api/src/auth/service.ts",
+        "apps/api/src/sessions/service.ts",
+        "apps/api/src/resources/service.ts",
+        "apps/api/src/realtime/dispatcher.ts",
+        "apps/web/app/api/pf/[...path]/route.ts",
+        "apps/mobile/lib/infrastructure/api.dart"
+      ],
+      "tests": [
+        "apps/api/test/auth.test.ts",
+        "apps/api/test/slide-assets.test.ts",
+        "apps/api/test/security-acceptance.ts",
+        "apps/web/test/participant.e2e.cjs",
+        "apps/mobile/test/domain_test.dart"
+      ],
+      "evidence": [
+        "E02",
+        "E04",
+        "E07",
+        "E08"
+      ],
+      "remaining": "Base host/participant/projector DTO and controls verified; dedicated projector and quiz/result payloads remain 004/005."
+    },
+    {
+      "id": "R23",
+      "requirement": "Real in-app AI, one provider, human review",
+      "priority": "P0",
+      "feature": "003",
+      "status": "NOT_IMPLEMENTED",
+      "implementation": [],
+      "tests": [],
+      "evidence": [],
+      "remaining": "003 owns provider-level MVP acceptance; 002 introduces real slide AI adapter and human review. No actual AI yet."
+    },
+    {
+      "id": "R24",
+      "requirement": "Laptop + projector + two phones end-to-end demonstration",
+      "priority": "P0",
+      "feature": "007",
+      "status": "NOT_IMPLEMENTED",
+      "implementation": [],
+      "tests": [],
+      "evidence": [],
+      "remaining": "007: laptop, separate projector, two physical phones, real AI, original TicketBox and non-education full demo."
+    },
+    {
+      "id": "R25",
+      "requirement": "Server-enforced released-slide/asset/answer authorization",
+      "priority": "P0",
+      "feature": "001",
+      "status": "PARTIAL",
+      "implementation": [
+        "apps/api/src/auth/service.ts",
+        "apps/api/src/resources/service.ts",
+        "apps/api/src/resources/routes.ts",
+        "apps/api/src/resources/store.ts",
+        "apps/api/src/notes/service.ts",
+        "apps/api/src/realtime/dispatcher.ts",
+        "apps/web/app/api/pf/[...path]/route.ts"
+      ],
+      "tests": [
+        "apps/api/test/slide-assets.test.ts",
+        "apps/api/test/private-notes.test.ts",
+        "apps/api/test/security-acceptance.ts",
+        "apps/api/test/realtime.test.ts",
+        "apps/web/test/two-room-native.e2e.cjs"
+      ],
+      "evidence": [
+        "E02",
+        "E04",
+        "E07",
+        "E08"
+      ],
+      "remaining": "T10-slide/asset/socket/notes/full-deck denial passed; quiz-answer DTO and activity phase enforcement remain 005; no external pentest/cloud storage claim."
+    }
+  ],
+  "qa": [
+    {
+      "id": "T01",
+      "requirements": "R01-R05,R08",
+      "expected": "Paste, generate six slides from topic/audience/count, import PPTX text, edit and rewrite; preview title/content/quiz",
+      "status": "NOT_RUN",
+      "owner": "002",
+      "observed": "No real authoring/import/AI run.",
+      "tests": [],
+      "evidence": []
+    },
+    {
+      "id": "T02",
+      "requirements": "R06,R07,R23",
+      "expected": "Real provider returns selected-slide quiz with answer/explanation/source; edit and approve; unapproved draft cannot go live",
+      "status": "NOT_RUN",
+      "owner": "003",
+      "observed": "No real quiz generation/provider/review run.",
+      "tests": [],
+      "evidence": []
+    },
+    {
+      "id": "T03",
+      "requirements": "R09,R10,R14",
+      "expected": "Two rooms; presenter next/previous/jump; followers update without reload; skipped slide not released",
+      "status": "PASS_CI",
+      "owner": "001",
+      "observed": "Actual two rooms, next/previous/jump, followers update without reload, skipped slides locked; TX-01–09, SEC-02/04/08, MC-01–03/06/08/09.",
+      "tests": [
+        "apps/api/test/slide-release.test.ts",
+        "apps/api/test/transaction-acceptance.test.ts",
+        "apps/api/test/security-acceptance.ts",
+        "apps/web/test/two-room-native.e2e.cjs",
+        "apps/mobile/integration_test/app_test.dart",
+        "apps/web/test/presenter.e2e.cjs"
+      ],
+      "evidence": [
+        "E01",
+        "E02",
+        "E03",
+        "E07",
+        "E08",
+        "E09"
+      ]
+    },
+    {
+      "id": "T04",
+      "requirements": "R11,R12,R22",
+      "expected": "Projector and participant payload/DOM/network lack private notes/next preview; direct host commands rejected",
+      "status": "PARTIAL",
+      "owner": "004",
+      "observed": "Base host-only speaker notes, next/outline, exact DTOs and forbidden commands passed; projector UI/pairing and full three-screen network/DOM remain.",
+      "tests": [
+        "apps/api/test/slide-assets.test.ts",
+        "apps/api/test/security-acceptance.ts",
+        "apps/web/test/presenter.e2e.cjs"
+      ],
+      "evidence": [
+        "E02",
+        "E03"
+      ]
+    },
+    {
+      "id": "T05",
+      "requirements": "R13",
+      "expected": "Scan QR on two phones; late join sees current slide",
+      "status": "PARTIAL",
+      "owner": "004",
+      "observed": "Code-based late join passed MC-08; QR scan on two physical phones not run.",
+      "tests": [
+        "apps/api/test/sessions.test.ts",
+        "apps/web/test/two-room-native.e2e.cjs"
+      ],
+      "evidence": [
+        "E07",
+        "E08"
+      ]
+    },
+    {
+      "id": "T06",
+      "requirements": "R15",
+      "expected": "One phone reviewing/working; presenter advances and other phone follows; mini-live advances, local draft remains, return live works",
+      "status": "PARTIAL",
+      "owner": "001 + 003/005 + 007",
+      "observed": "T06-notes/materials scoped PASS: MC-03/04/05/06/07; review slide 1, live moves independently, draft survives, saved version 2, Go Live. One emulator plus browser witnesses; exercise and two physical phones remain.",
+      "tests": [
+        "apps/api/test/private-notes.test.ts",
+        "apps/web/test/notes-materials.e2e.cjs",
+        "apps/mobile/integration_test/app_test.dart",
+        "apps/web/test/two-room-native.e2e.cjs"
+      ],
+      "evidence": [
+        "E02",
+        "E05",
+        "E07",
+        "E08",
+        "E09"
+      ]
+    },
+    {
+      "id": "T07",
+      "requirements": "R16,R17",
+      "expected": "Both phones submit question, reaction, hand raise; questions private until moderated; no cross-room leakage",
+      "status": "NOT_RUN",
+      "owner": "005",
+      "observed": "No Q&A/reaction/hand raise lifecycle.",
+      "tests": [],
+      "evidence": []
+    },
+    {
+      "id": "T08",
+      "requirements": "R18-R20",
+      "expected": "Open quiz, receive two distinct answers, duplicate retry stable, close rejects late new submission, results hidden until publish",
+      "status": "NOT_RUN",
+      "owner": "005",
+      "observed": "No real quiz submission/open/close/publish.",
+      "tests": [],
+      "evidence": []
+    },
+    {
+      "id": "T09",
+      "requirements": "R21",
+      "expected": "Presenter reviews aggregate, explains, opens similar retest as new run",
+      "status": "NOT_RUN",
+      "owner": "006",
+      "observed": "No real feedback/retest acceptance.",
+      "tests": [],
+      "evidence": []
+    },
+    {
+      "id": "T10",
+      "requirements": "R25",
+      "expected": "Direct asset URL, guessed IDs, WebSocket join/command, thumbnails, answer DTO, full deck download: denied; published content only",
+      "status": "PARTIAL",
+      "owner": "001 + 005",
+      "observed": "T10-slide scoped PASS: 12 SEC groups, 225 denials including 59 before private store read, zero unauthorized asset reads; wrong scope, locked thumbnail, raw deck, forged WS and notes. Answer DTO and quiz phase pending.",
+      "tests": [
+        "apps/api/test/slide-assets.test.ts",
+        "apps/api/test/security-acceptance.ts",
+        "apps/api/test/realtime.test.ts",
+        "apps/web/test/two-room-native.e2e.cjs"
+      ],
+      "evidence": [
+        "E02",
+        "E07",
+        "E08"
+      ]
+    },
+    {
+      "id": "T11",
+      "requirements": "R24",
+      "expected": "Laptop/projector/two real phones, real AI; record screenshots/video + request assertions",
+      "status": "NOT_RUN",
+      "owner": "007",
+      "observed": "No laptop/projector/two physical phones plus actual AI; no full original TicketBox six-slide/quiz demo.",
+      "tests": [],
+      "evidence": []
+    },
+    {
+      "id": "T12",
+      "requirements": "R14,R15",
+      "expected": "Disconnect/reconnect, stale/out-of-order events, restore authorized snapshot and unsent local draft",
+      "status": "PASS_CI",
+      "owner": "001",
+      "observed": "Real Web offline and native TCP loss, missed sequences A 2/3/4 B 2/3, reconnect snapshot, notes version 2; stale/out-of-order and gap tests. Runtime draft only, not app restart persistence.",
+      "tests": [
+        "apps/api/test/realtime.test.ts",
+        "apps/web/test/participant.e2e.cjs",
+        "apps/web/test/notes-materials.e2e.cjs",
+        "apps/web/test/participant-state.test.mjs",
+        "apps/mobile/test/domain_test.dart",
+        "apps/mobile/test/native_integration_test.dart",
+        "apps/web/test/two-room-native.e2e.cjs",
+        "apps/mobile/integration_test/app_test.dart"
+      ],
+      "evidence": [
+        "E04",
+        "E05",
+        "E07",
+        "E08",
+        "E09"
+      ]
+    },
+    {
+      "id": "T13",
+      "requirements": "all",
+      "expected": "375/768/1024/1440px, 200% zoom, keyboard/screen reader, Vietnamese text, reduced motion",
+      "status": "PARTIAL",
+      "owner": "all",
+      "observed": "Browser width 375/390/768/1024/1440 and native phone/tablet/widget checks; full 200% zoom, screen reader, contrast, touch target, reduced motion and all authoring/quiz routes not accepted.",
+      "tests": [
+        "apps/web/test/presenter.e2e.cjs",
+        "apps/web/test/participant.e2e.cjs",
+        "apps/mobile/test/widget_test.dart",
+        "apps/mobile/integration_test/app_test.dart"
+      ],
+      "evidence": [
+        "E03",
+        "E04",
+        "E06",
+        "E07",
+        "E08"
+      ]
+    },
+    {
+      "id": "T14",
+      "requirements": "R04,R23,R25",
+      "expected": "Malformed/oversized upload, unsafe HTML/AI content, provider outage; clear error, no unsafe publish",
+      "status": "PARTIAL",
+      "owner": "002/003/005",
+      "observed": "Private asset unsafe MIME/raw PDF and oversized note guards exercised; no actual PPTX archive/conversion, AI unsafe output/provider outage test.",
+      "tests": [
+        "apps/api/test/slide-assets.test.ts",
+        "apps/api/test/private-notes.test.ts",
+        "apps/api/test/security-acceptance.ts"
+      ],
+      "evidence": [
+        "E02"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E01",
+      "run": 48926525084,
+      "attempt": 1,
+      "artifact": 16595892546,
+      "name": "transaction-acceptance.json",
+      "zipSha256": "42286f885a27a73bd29b8bb20995caf53212f056d5e569a2515c91c3f65042a6",
+      "observed": "9/9 TX; six real lock queues; PostgreSQL 17.12",
+      "checkout": "5b08bdb33f92cc9de7a09131b60703b45739dc7b",
+      "url": "https://github.com/trunhquang/PresentFlow/actions/runs/48926525084/artifacts/16595892546",
+      "verification": "DOWNLOADED_CRC_AND_CONTENT_VERIFIED"
+    },
+    {
+      "id": "E02",
+      "run": 48926525084,
+      "attempt": 1,
+      "artifact": 16595512880,
+      "name": "security-acceptance.json",
+      "zipSha256": "a1f1a41e28ca896d8e91f263e7c1a679b8c20f589f42e7dc387d0b77c9509f8e",
+      "observed": "12/12 SEC; 225 denied HTTP; 59 before storage; zero unauthorized reads",
+      "checkout": "5b08bdb33f92cc9de7a09131b60703b45739dc7b",
+      "url": "https://github.com/trunhquang/PresentFlow/actions/runs/48926525084/artifacts/16595512880",
+      "verification": "DOWNLOADED_CRC_AND_CONTENT_VERIFIED"
+    },
+    {
+      "id": "E03",
+      "run": 48926525084,
+      "attempt": 1,
+      "artifact": 16595199333,
+      "name": "web-presenter-screenshots",
+      "zipSha256": null,
+      "observed": "Actual Chromium presenter E2E PASS; job log reviewed, artifact metadata listed",
+      "checkout": "5b08bdb33f92cc9de7a09131b60703b45739dc7b",
+      "url": "https://github.com/trunhquang/PresentFlow/actions/runs/48926525084/artifacts/16595199333",
+      "verification": "LOG_OR_METADATA_VERIFIED"
+    },
+    {
+      "id": "E04",
+      "run": 48926525084,
+      "attempt": 1,
+      "artifact": 16595284243,
+      "name": "web-participant-screenshots",
+      "zipSha256": null,
+      "observed": "Actual Chromium participant E2E PASS; job log reviewed, artifact metadata listed",
+      "checkout": "5b08bdb33f92cc9de7a09131b60703b45739dc7b",
+      "url": "https://github.com/trunhquang/PresentFlow/actions/runs/48926525084/artifacts/16595284243",
+      "verification": "LOG_OR_METADATA_VERIFIED"
+    },
+    {
+      "id": "E05",
+      "run": 48926525084,
+      "attempt": 1,
+      "artifact": 16595104302,
+      "name": "web-notes-materials-screenshots",
+      "zipSha256": null,
+      "observed": "Actual Chromium note/material E2E PASS; job log reviewed, artifact metadata listed",
+      "checkout": "5b08bdb33f92cc9de7a09131b60703b45739dc7b",
+      "url": "https://github.com/trunhquang/PresentFlow/actions/runs/48926525084/artifacts/16595104302",
+      "verification": "LOG_OR_METADATA_VERIFIED"
+    },
+    {
+      "id": "E06",
+      "run": 48926525084,
+      "attempt": 1,
+      "artifact": 16595657723,
+      "name": "mobile-widget-screenshots",
+      "zipSha256": null,
+      "observed": "Mobile job PASS; artifact metadata listed",
+      "checkout": "5b08bdb33f92cc9de7a09131b60703b45739dc7b",
+      "url": "https://github.com/trunhquang/PresentFlow/actions/runs/48926525084/artifacts/16595657723",
+      "verification": "LOG_OR_METADATA_VERIFIED"
+    },
+    {
+      "id": "E07",
+      "run": 48926525093,
+      "attempt": 2,
+      "artifact": 16596828580,
+      "name": "android-device-phone-evidence",
+      "zipSha256": "37e73a5391e56bddc23777dd4b7a84099462acc7321dc6059908e7a8f68326fb",
+      "observed": "25 verified PNGs; 9/9 MC; reused successful Phone job in attempt 3",
+      "checkout": "5b08bdb33f92cc9de7a09131b60703b45739dc7b",
+      "url": "https://github.com/trunhquang/PresentFlow/actions/runs/48926525093/artifacts/16596828580",
+      "verification": "DOWNLOADED_CRC_AND_CONTENT_VERIFIED"
+    },
+    {
+      "id": "E08",
+      "run": 48926525093,
+      "attempt": 3,
+      "artifact": 16598840130,
+      "name": "android-device-tablet-evidence",
+      "zipSha256": "59375f18c1777a7fa1e38ea5819f64b8c302c96968b67e43928df3910e52fc69",
+      "observed": "25 verified PNGs; 9/9 MC; successful Tablet rerun",
+      "checkout": "5b08bdb33f92cc9de7a09131b60703b45739dc7b",
+      "url": "https://github.com/trunhquang/PresentFlow/actions/runs/48926525093/artifacts/16598840130",
+      "verification": "DOWNLOADED_CRC_AND_CONTENT_VERIFIED"
+    },
+    {
+      "id": "E09",
+      "run": 48926525093,
+      "attempt": 3,
+      "artifact": 16598382849,
+      "name": "acceptance-matrix.json",
+      "zipSha256": "0bd0e6efbf31bd9096a66f0ea1f4463807c07cd1e0aca4736e4652837d493321",
+      "observed": "22 legacy acceptance + 4 diagnostic + 24 multi-client PNGs; 5 device manifests",
+      "checkout": "5b08bdb33f92cc9de7a09131b60703b45739dc7b",
+      "url": "https://github.com/trunhquang/PresentFlow/actions/runs/48926525093/artifacts/16598382849",
+      "verification": "DOWNLOADED_CRC_AND_CONTENT_VERIFIED"
+    },
+    {
+      "id": "E10",
+      "run": 48926525093,
+      "attempt": 1,
+      "artifact": 16596242418,
+      "name": "presentflow-android-debug-apk",
+      "zipSha256": null,
+      "observed": "Standalone APK build PASS; metadata listed; device manifests use exact-checkout APK gate",
+      "checkout": "5b08bdb33f92cc9de7a09131b60703b45739dc7b",
+      "url": "https://github.com/trunhquang/PresentFlow/actions/runs/48926525093/artifacts/16596242418",
+      "verification": "LOG_OR_METADATA_VERIFIED"
+    },
+    {
+      "id": "E11",
+      "run": 48926525093,
+      "attempt": 2,
+      "artifact": 16597111209,
+      "name": "android-input-phone-diagnostics",
+      "zipSha256": null,
+      "observed": "Native IME PASS after rerun; log reviewed, metadata listed",
+      "checkout": "5b08bdb33f92cc9de7a09131b60703b45739dc7b",
+      "url": "https://github.com/trunhquang/PresentFlow/actions/runs/48926525093/artifacts/16597111209",
+      "verification": "LOG_OR_METADATA_VERIFIED"
+    },
+    {
+      "id": "E12",
+      "run": 48926525093,
+      "attempt": 1,
+      "artifact": 16595479966,
+      "name": "android-input-tablet-diagnostics",
+      "zipSha256": null,
+      "observed": "Native IME PASS; log reviewed, metadata listed",
+      "checkout": "5b08bdb33f92cc9de7a09131b60703b45739dc7b",
+      "url": "https://github.com/trunhquang/PresentFlow/actions/runs/48926525093/artifacts/16595479966",
+      "verification": "LOG_OR_METADATA_VERIFIED"
+    }
+  ]
+}

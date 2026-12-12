@@ -1,6 +1,6 @@
 # Feature 001 — Secure multi-room live presentation
 
-Status: reviewed for phased implementation (2026-12-10). Scope R09, R10, R14, R15, R25 (slide/asset part); quiz-answer gating is separately implemented in 005. Dependency: prototype quality gate PR #2 passed and merged (run 48497823683). Source: PRD, architecture, Focus Presentation design (formerly Focus Classroom), S03/S07–S13/S18, T03/T06/T10/T12. This is a manually authored Spec Kit-style artifact, not a claim that Spec Kit CLI was executed.
+Status: implemented and CI-accepted for Feature 001 scoped live presentation baseline (2026-12-12); F001-19 final traceability PR pending review/merge. Scope R09, R10, R14, R15, R25 (slide/asset part); quiz-answer gating is separately implemented in 005. Dependency: prototype quality gate PR #2 passed and merged (run 48497823683). Source: PRD, architecture, Focus Presentation design (formerly Focus Classroom), S03/S07–S13/S18, T03/T06/T10/T12. This is a manually authored Spec Kit-style artifact, not a claim that Spec Kit CLI was executed.
 
 ## User stories and acceptance
 
@@ -45,3 +45,6 @@ T03, T06, T10 and T12: DB-backed API authorization/concurrency tests; socket aut
 
 ## General-purpose scope amendment (2026-12-11)
 US1–US6 and all existing security invariants apply to arbitrary presentation contexts. A presenter is an entitled authenticated user, not necessarily a professional teacher. Education remains required in T03/T06/T10/T12 and final-project acceptance. Add non-education integration coverage (e.g. product workshop) without changing authorization or weakening isolation. Organization-level tenancy is future work; a room is not an organization tenant. See docs/PRODUCT-VISION.md.
+
+## Final scoped acceptance record
+PR #19 merged 56119574f15b32aa0398067c6447f0af79c780cd. See [F001-19 final acceptance](../../docs/implementation/F001-19-final-acceptance.md) and [PRD traceability](../../docs/implementation/traceability.md). US1–US6 verified for stated Feature 001 scope in CI. Full T06/T10 and R15/R25 remain partial due to exercise/quiz-answer obligations. No full three-screen, AI, iOS, physical device, production or MVP claim.
