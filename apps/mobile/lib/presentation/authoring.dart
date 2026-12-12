@@ -212,7 +212,11 @@ class _EditorState extends State<DraftEditor> with WidgetsBindingObserver{
     if(_dialog||_busy)return false;
     _timer?.cancel();FocusManager.instance.primaryFocus?.unfocus();
     setState(()=>_dialog=true);
-    final yes=await confirm(context,title,detail,action);
+    final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(
+      scrollable:true,title:Text(title),content:Text(detail),actions:[
+        TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Hủy')),
+        FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(action))
+      ]))??false;
     if(!mounted)return false;
     setState(()=>_dialog=false);
     _schedule();return yes;
@@ -310,7 +314,15 @@ class _EditorState extends State<DraftEditor> with WidgetsBindingObserver{
         TextField(key:const ValueKey('author-slide-title'),controller:_slideTitle,enabled:_editable,onChanged:(v)=>_editSlide(title:v),decoration:const InputDecoration(labelText:'Tiêu đề slide')),
         TextField(key:const ValueKey('author-slide-body'),controller:_body,enabled:_editable,minLines:3,maxLines:6,keyboardType:TextInputType.multiline,onChanged:(v)=>_editSlide(body:v),decoration:const InputDecoration(labelText:'Nội dung slide')),
         muted(_body.text.runes.length.toString()+'/8.000 ký tự'),
-        DropdownButtonFormField<String>(key:ValueKey('author-template-'+s.key),initialValue:s.template,decoration:const InputDecoration(labelText:'Template'),items:[for(final v in draftTemplates)DropdownMenuItem(value:v,child:Text(_template(v)))],onChanged:_editable?(v){if(v!=null)_editSlide(template:v);}:null),
+        DropdownButtonFormField<String>(
+          key:ValueKey('author-template-'+s.key),
+          initialValue:s.template,
+          // Bound the dropdown's internal selected-item Row even at 2x text.
+          // Variable-height entries can wrap instead of reducing text size.
+          isExpanded:true,itemHeight:null,
+          decoration:const InputDecoration(labelText:'Template'),
+          items:[for(final v in draftTemplates)DropdownMenuItem(value:v,child:Text(_template(v),softWrap:true))],
+          onChanged:_editable?(v){if(v!=null)_editSlide(template:v);}:null),
         TextField(key:const ValueKey('author-notes'),controller:_notes,enabled:_editable,minLines:3,maxLines:5,keyboardType:TextInputType.multiline,onChanged:(v)=>_editSlide(notes:v),decoration:const InputDecoration(labelText:'Speaker notes · Riêng tư')),
         muted(_notes.text.runes.length.toString()+'/8.000 ký tự'),
       ],
@@ -356,14 +368,28 @@ class _EditorState extends State<DraftEditor> with WidgetsBindingObserver{
       body:SafeArea(child:hidden?_scroll([notice(_error.isEmpty?'Không thể truy cập bản nháp.':_error,error:true),OutlinedButton(onPressed:_back,child:const Text('Về danh sách'))],'author-hidden'):
       LayoutBuilder(builder:(context,box){
         final wide=box.maxWidth>=768;
-        final footer=Material(elevation:4,color:Colors.white,child:Padding(padding:const EdgeInsets.fromLTRB(12,6,12,6),child:Wrap(spacing:8,runSpacing:4,crossAxisAlignment:WrapCrossAlignment.center,children:[
-          Semantics(liveRegion:true,child:Text('R'+_model.base.meta.revision.toString()+' · v'+_model.base.meta.version.toString()+' · '+_label,key:const ValueKey('author-status'),style:const TextStyle(fontSize:14,fontWeight:FontWeight.w600))),
-          if(!approved)FilledButton(key:const ValueKey('author-save'),onPressed:_canSave?_save:null,child:const Text('Lưu nháp')),
-          if(!keyboard)...[
-            if(approved)FilledButton(key:const ValueKey('author-clone'),onPressed:_phase==_Phase.ready&&!_dialog?()=>_action('clone'):null,child:const Text('Clone bản nháp'))
-            else OutlinedButton(key:const ValueKey('author-approve'),onPressed:_canApprove?()=>_action('approve'):null,child:const Text('Duyệt revision')),
-          ],
-        ])));
+        final status=Semantics(liveRegion:true,child:Text(
+          'R'+_model.base.meta.revision.toString()+' · v'+_model.base.meta.version.toString()+' · '+_label,
+          key:const ValueKey('author-status'),softWrap:true,
+          style:const TextStyle(fontSize:14,fontWeight:FontWeight.w600)));
+        final save=FilledButton(key:const ValueKey('author-save'),onPressed:_canSave?_save:null,child:const Text('Lưu nháp',textAlign:TextAlign.center));
+        final actions=keyboard&&!approved
+          ?Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
+            Expanded(child:status),const SizedBox(width:8),
+            ConstrainedBox(constraints:BoxConstraints(maxWidth:box.maxWidth*.46),child:save)])
+          :Wrap(spacing:8,runSpacing:4,crossAxisAlignment:WrapCrossAlignment.center,children:[
+            status,if(!approved)save,
+            if(!keyboard)...[
+              if(approved)FilledButton(key:const ValueKey('author-clone'),onPressed:_phase==_Phase.ready&&!_dialog?()=>_action('clone'):null,child:const Text('Clone bản nháp',textAlign:TextAlign.center))
+              else OutlinedButton(key:const ValueKey('author-approve'),onPressed:_canApprove?()=>_action('approve'):null,child:const Text('Duyệt revision',textAlign:TextAlign.center)),
+            ],
+          ]);
+        // Keep editor space available on short landscape/IME viewports.
+        // Scroll the footer at extreme heights, never clamp text scale.
+        final footer=Material(key:const ValueKey('author-footer'),elevation:4,color:Colors.white,
+          child:ConstrainedBox(constraints:BoxConstraints(maxHeight:box.maxHeight*.55),
+            child:SingleChildScrollView(key:const ValueKey('author-footer-scroll'),
+              padding:const EdgeInsets.fromLTRB(12,6,12,6),child:actions)));
         final top=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           TextField(key:const ValueKey('author-deck-title'),controller:_title,enabled:_editable,onChanged:(v)=>_change(_model.edit(title:v)),decoration:const InputDecoration(labelText:'Tên bài trình chiếu')),
           if(!_model.valid&&!approved)muted('Cần 1–60 slide và tiêu đề hợp lệ. Autosave 900ms.'),
