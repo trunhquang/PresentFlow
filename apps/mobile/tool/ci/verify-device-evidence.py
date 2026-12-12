@@ -36,6 +36,33 @@ logs = "\n".join((root / name).read_text(errors="replace")
 assert "PF_DEVICE_PASS: education and product workshop real native UI" in logs, "missing test pass marker"
 assert "PF_DEVICE_CHECK: presenter resources expanded collapsed and reopened" in logs, "missing resource interaction pass marker"
 assert len({f["sha256"] for f in files[1:]}) == len(files[1:]), "duplicate integration screenshot"
+native_multi_names = [
+    "multi-native-01-workshop-presenter.png", "multi-native-02-review.png",
+    "multi-native-03-offline-draft.png", "multi-native-04-recovered-draft.png",
+    "multi-native-05-go-live.png", "multi-native-06-ended.png",
+]
+web_multi_names = [
+    "multi-web-01-workshop-native-command.png", "multi-web-02-education-review.png",
+    "multi-web-03-workshop-offline-review.png", "multi-web-04-workshop-reconnected-review.png",
+    "multi-web-05-education-late-join.png", "multi-web-06-workshop-still-live.png",
+]
+cross = json.loads((root / "multi-web-result.json").read_text())
+assert cross["status"] == "PASS" and cross["checkout"] == os.environ["PF_CHECKOUT_SHA"]
+assert cross["profile"] == os.environ["PF_DEVICE_PROFILE"]
+assert cross["cases"] == [f"MC-{i:02}" for i in range(1, 10)]
+assert cross["rooms"] == 2 and cross["webParticipantContexts"] == 4 and cross["nativeClient"] == 1
+assert cross["nativeInterruptedSockets"] > 0 and cross["nativeNewTcpConnections"] > 0
+assert cross["webReconnected"] is True and cross["offlineDraftVersion"] == 2
+assert cross["missedSequences"] == {"education":[2,3,4],"workshop":[2,3]}
+assert "PF_MULTI_NATIVE_PASS:" in logs
+assert "PF_MULTI_WEB_PASS:" in (root / "multi-web.log").read_text(errors="replace")
+native_multi = [inspect_png(n) for n in native_multi_names]
+web_multi = [inspect_png(n) for n in web_multi_names]
+assert len({x["sha256"] for x in native_multi + web_multi}) == 12
+cross["nativeScreenshots"] = native_multi
+cross["webScreenshots"] = web_multi
+(root / "multi-client-acceptance.json").write_text(json.dumps(cross,indent=2)+"\n")
+print("PF_MULTI_EVIDENCE_PASS", cross["profile"], "9 cases, 12 verified PNGs")
 result = {"status": "PASS", "profile": os.environ["PF_DEVICE_PROFILE"],
           "commit": os.environ["PF_CHECKOUT_SHA"], "screenshots": files,
           "resource_diagnostics": diagnostics,

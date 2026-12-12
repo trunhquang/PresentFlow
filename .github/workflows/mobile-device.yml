@@ -227,7 +227,7 @@ jobs:
     runs-on: ubuntu-24.04
     needs: [android-apk, android-input]
     if: github.event_name != 'workflow_dispatch' || !inputs.input_only
-    timeout-minutes: 50
+    timeout-minutes: 65
     strategy:
       fail-fast: false
       matrix:
@@ -255,6 +255,10 @@ jobs:
     env:
       TEST_DATABASE_URL: postgresql://presentflow_ci:ephemeral_ci_only@127.0.0.1:5432/presentflow_test
       PF_MOBILE_WORKSHOP: 'true'
+      PF_MULTI_CLIENT: 'true'
+      PF_API_ORIGIN: http://127.0.0.1:3101
+      PF_SOCKET_ORIGIN: http://127.0.0.1:3101
+      NEXT_TELEMETRY_DISABLED: '1'
       PF_ANDROID_EVIDENCE: ${{ github.workspace }}/apps/mobile/evidence-device
       PF_DEVICE_PROFILE: ${{ matrix.profile }}
       PF_EMULATOR_SIZE: ${{ matrix.size }}
@@ -364,8 +368,14 @@ jobs:
         timeout-minutes: 5
         working-directory: apps/api
         run: npm ci --no-fund && npm run build
-      - name: Real Android integration_test against Fastify/PostgreSQL/Socket.IO
-        timeout-minutes: 16
+      - name: Build production Web and install pinned Chromium
+        timeout-minutes: 12
+        run: |
+          (cd apps/web && npm ci --no-fund && npm run build)
+          npm install --prefix "$RUNNER_TEMP/pf-browser" --no-save --no-package-lock playwright@1.51.1
+          "$RUNNER_TEMP/pf-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Real Android and Chromium integration against shared Fastify/PostgreSQL/Socket.IO
+        timeout-minutes: 24
         run: |
           set -euo pipefail
           export PF_E2E_FIXTURE="$RUNNER_TEMP/android-fixture.json"
@@ -374,7 +384,9 @@ jobs:
           node apps/api/test-support/presenter-ci.mjs > "$RUNNER_TEMP/pf-device-api.log" 2>&1 &
           API_PID=$!
           HANDOFF_PID=""
-          trap 'kill "$API_PID" ${HANDOFF_PID:-} 2>/dev/null || true; rm -f "$PF_E2E_FIXTURE"' EXIT
+          WEB_PID=""
+          COORD_PID=""
+          trap 'kill "$API_PID" ${HANDOFF_PID:-} ${WEB_PID:-} ${COORD_PID:-} 2>/dev/null || true; rm -f "$PF_E2E_FIXTURE"' EXIT
           for attempt in $(seq 1 60); do
             if test -s "$PF_E2E_FIXTURE"; then break; fi
             sleep 1
@@ -387,9 +399,31 @@ jobs:
             sleep 1
           done
           curl --connect-timeout 2 --max-time 3 -fsS http://127.0.0.1:3102/fixture -o /dev/null
+          (cd apps/web && npm start -- --hostname 127.0.0.1 --port 3100) > "$RUNNER_TEMP/pf-multi-web-server.log" 2>&1 &
+          WEB_PID=$!
+          for attempt in $(seq 1 60); do
+            if curl --connect-timeout 2 --max-time 3 -fsS http://127.0.0.1:3100/ -o /dev/null; then break; fi
+            sleep 1
+          done
+          curl --connect-timeout 2 --max-time 3 -fsS http://127.0.0.1:3100/ -o /dev/null
+          export PF_MULTI_PROXY_READY="$RUNNER_TEMP/pf-multi-proxy.ready"
+          NODE_PATH="$RUNNER_TEMP/pf-browser/node_modules" timeout -k 10s 21m node apps/web/test/two-room-native.e2e.cjs > "$PF_ANDROID_EVIDENCE/multi-web.log" 2>&1 &
+          COORD_PID=$!
+          for attempt in $(seq 1 30); do
+            if test -s "$PF_MULTI_PROXY_READY"; then break; fi
+            kill -0 "$COORD_PID"
+            sleep 1
+          done
+          test -s "$PF_MULTI_PROXY_READY"
+          timeout -k 2s 12s adb -s emulator-5554 reverse tcp:3101 tcp:3103
+          timeout -k 2s 12s adb -s emulator-5554 reverse --list > "$PF_ANDROID_EVIDENCE/multi-reverse.txt"
+          grep -Fq 'tcp:3101 tcp:3103' "$PF_ANDROID_EVIDENCE/multi-reverse.txt"
           cd apps/mobile
-          timeout -k 15s 12m flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d emulator-5554 --dart-define=PF_API_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_SOCKET_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_ALLOW_DEV_HTTP=true --dart-define=PF_NATIVE_TEST_ORIGIN=http://127.0.0.1:3102 2>&1 | sed -uE 's/pfg1_[A-Za-z0-9_-]+/[REDACTED]/g; s/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[REDACTED]/g' | tee "$PF_ANDROID_EVIDENCE/flutter-drive.log"
+          timeout -k 15s 20m flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d emulator-5554 --dart-define=PF_MULTI_CLIENT=true --dart-define=PF_API_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_SOCKET_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_ALLOW_DEV_HTTP=true --dart-define=PF_NATIVE_TEST_ORIGIN=http://127.0.0.1:3102 2>&1 | sed -uE 's/pfg1_[A-Za-z0-9_-]+/[REDACTED]/g; s/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[REDACTED]/g' | tee "$PF_ANDROID_EVIDENCE/flutter-drive.log"
           grep -Fq 'PF_DEVICE_FIXTURE: HTTP 200 from disposable loopback handoff' "$PF_ANDROID_EVIDENCE/flutter-drive.log"
+          wait "$COORD_PID"
+          grep -Fq 'PF_MULTI_NATIVE_PASS:' "$PF_ANDROID_EVIDENCE/flutter-drive.log"
+          grep -Fq 'PF_MULTI_WEB_PASS:' "$PF_ANDROID_EVIDENCE/multi-web.log"
           printf '%s\n' 'flutter drive exited 0' > "$PF_ANDROID_EVIDENCE/integration.ok"
       - name: Collect filtered native device logs
         if: always()
