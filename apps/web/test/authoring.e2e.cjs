@@ -116,7 +116,9 @@ const item=(title='Title',body='',speakerNotes='',template='content')=>({slideId
       await p.getByLabel('Văn bản (mỗi slide cách nhau bằng --- trên một dòng)').fill('Vấn đề\nThiếu thời gian\n---\nTương tác\nCâu hỏi thảo luận');
       await p.getByRole('button',{name:'Thêm slide từ văn bản'}).click();
       await p.getByRole('button',{name:'Slide 3: Tương tác'}).click();
+      assert.equal(await p.getByTestId('authoring-preview').evaluate(e=>e.classList.contains('template-content')),true);
       await p.getByLabel('Template',{exact:true}).selectOption('quiz');
+      assert.equal(await p.getByTestId('authoring-preview').evaluate(e=>e.classList.contains('template-quiz')),true);
       await p.getByRole('button',{name:'Lên',exact:true}).click();
       await saved(p,before);
       const d=await get();assert.deepEqual(d.slides.map(s=>s.title),['Giới thiệu sản phẩm','Tương tác','Vấn đề']);assert.equal(d.slides[0].slideId,old);assert.equal(d.slides[1].template,'quiz');
@@ -269,6 +271,16 @@ const item=(title='Title',body='',speakerNotes='',template='content')=>({slideId
       await p.getByRole('button',{name:'‹ Quay lại phòng'}).click();
       await p.getByLabel('Chọn bản bài trình chiếu').waitFor();
       await p.getByLabel('Chọn bản bài trình chiếu').selectOption(cloneId);
+      // Required education case in addition to the general product workshop.
+      await enterRoom(p,'Lớp SE01');
+      await create(p,'TicketBox — Authoring');
+      await p.getByLabel('Văn bản (mỗi slide cách nhau bằng --- trên một dòng)').fill('TicketBox\nGiữ ghế an toàn\n---\nXác nhận đặt chỗ\nTransaction và khóa');
+      await p.getByRole('button',{name:'Thêm slide từ văn bản'}).click();
+      await saved(p,1);
+      const education=await backend('GET','/v1/rooms/'+fixture.deck.room+'/decks',owner);
+      const edu=education.revisions.find(r=>r.title==='TicketBox — Authoring');
+      assert.equal(edu.slideCount,2);
+      await capture(p,'09-education');
       await p.getByRole('button',{name:'Đăng xuất'}).click();
       await p.getByLabel('Access token').waitFor();
       assert.equal(await p.evaluate(()=>localStorage.length+sessionStorage.length),0);
