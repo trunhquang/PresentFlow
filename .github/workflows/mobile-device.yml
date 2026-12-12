@@ -459,7 +459,7 @@ jobs:
           retention-days: 14
 
   android-acceptance-matrix:
-    name: Verify 22 Android screenshots and 2 acceptance manifests
+    name: Verify legacy and multi-client screenshot and manifest matrix
     runs-on: ubuntu-24.04
     needs: android-emulator
     if: github.event_name != 'workflow_dispatch' || !inputs.input_only

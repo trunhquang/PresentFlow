@@ -1,0 +1,14 @@
+# Feature 002 implementation plan — proposed, not started
+
+Entry gate: final F001-19 review/merge; approved S04/S05 Web and Flutter authoring flows; clarify provider, data handling, quotas/limits, importer sandbox and draft conflict UX. Keep one feature branch/PR at a time; no provider keys in repo. Dependency contracts: existing OIDC+entitlement and room ownership; immutable approved revisions, session pinning, released-only API; existing typed clients.
+
+| Phase | Goal | Dependencies / exit evidence |
+|---|---|---|
+| A — Clarify and design | Data model, authoring endpoints, version/approval, templates, UI/UX, threat model | R01–R05,R08; signed-off wireflows and API/DB constraints; explicit provider choice/limits |
+| B — Authoring backend | Owner-only draft CRUD/clone, ordered slides, templates, optimistic concurrency and atomic approve | A; real PostgreSQL and cross-room/revision negative tests; live revision unchanged |
+| C — Web and Flutter editor | Paste/manual, template selection, outline, preview, save/conflict/retry | B; production browser and native widget/device evidence; no draft leak |
+| D — PPTX | Isolated parser, private temporary storage, fidelity warning, text import draft | A/B; synthetic valid/malformed/oversized/external-ref ZIP fixtures, cleanup and permission tests |
+| E — AI | Server-only provider adapter, strict schema and bounded generation/condense/rewrite | A/B; unit/error and actual provider request response with sanitized metadata; draft provenance and stale response guard |
+| F — Integrated acceptance | Both contexts, import/edit/AI suggestions/approve/new session, old live unaffected | C/D/E; T01 and T14 scoped, all Feature 001 gates and screenshots, PRD matrix update |
+
+Proposed API design and resource limits must be reviewed in A; no implementation or approved architecture change is claimed. Treat provider credentials, imported files and generated text as sensitive. Track estimated token cost/latency without publishing fabricated metrics. If provider access missing, mark real-provider acceptance BLOCKED, not PASS. Avoid broad dependency upgrades until justified.

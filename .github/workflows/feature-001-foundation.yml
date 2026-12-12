@@ -4,6 +4,11 @@ on:
     paths:
       - 'apps/**'
       - 'contracts/**'
+      - 'docs/PRD.md'
+      - 'docs/QA.md'
+      - 'docs/implementation/traceability.*'
+      - 'scripts/verify-f001-traceability.py'
+      - 'specs/002-ai-slide-authoring/**'
       - 'compose.yaml'
       - '.github/workflows/feature-001-foundation.yml'
       - '.github/workflows/mobile-device.yml'
@@ -12,6 +17,11 @@ on:
     paths:
       - 'apps/**'
       - 'contracts/**'
+      - 'docs/PRD.md'
+      - 'docs/QA.md'
+      - 'docs/implementation/traceability.*'
+      - 'scripts/verify-f001-traceability.py'
+      - 'specs/002-ai-slide-authoring/**'
       - 'compose.yaml'
       - '.github/workflows/feature-001-foundation.yml'
       - '.github/workflows/mobile-device.yml'
@@ -46,6 +56,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Validate Feature 001 PRD / QA traceability
+        working-directory: .
+        run: python3 scripts/verify-f001-traceability.py
       - run: npm ci --no-fund
       - run: npm run lint
       - run: npm run typecheck
