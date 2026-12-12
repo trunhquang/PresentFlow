@@ -29,3 +29,6 @@ Structured AI quiz with correct answer/explanation/source is 003. Independent pr
 
 ## Release criteria
 T01 full authoring (manual paste/topic with six slides/PPTX editable/warnings/edit/rewrite/template preview), T14 import + AI safety portions (malformed/oversized/active content, provider outage, no unsafe publish), backward-compatible Feature 001 regression, actual real provider response with sanitized evidence, education and non-education workflows on both clients. P0 requirement IDs R01/R02/R03/R04/R05/R08 must each trace to real tests/evidence before marking complete. No fabricated provider success. See [plan](plan.md) and [tasks](tasks.md). Review proposal and decide provider, limits, storage, UI flows and test evidence before starting implementation.
+
+## F002-01 design review
+[Clarifications, proposed limits, API and review gate](clarification.md) · [Native Flutter wireflow](flutter-wireflow.md) · [Browser authoring prototype](../../prototype/web/authoring/index.html). Feature001 PR20 merged. All design choices proposed, no production authoring code. Actual provider selection/account and design approval remain pending.

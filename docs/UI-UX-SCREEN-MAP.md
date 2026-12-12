@@ -55,3 +55,6 @@ R24 is the combined demo flow across S04–S16 and not a single route; real lapt
 No claim of production readiness. Actual mobile package/APK/IPA and real multi-device demonstration are downstream.
 
 Product scope update 2026-12-11: the historical 18-screen education prototype is a retained acceptance case. Production navigation, role labels and copy follow the general-purpose vocabulary in docs/PRODUCT-VISION.md; no screen ID or R-ID changes. Validate an education case and a non-education presentation case.
+
+## S04/S05 Feature 002 detailed design (pending review)
+See [F002-01 clarification and acceptance states](../specs/002-ai-slide-authoring/clarification.md), [Flutter native wireflow](../specs/002-ai-slide-authoring/flutter-wireflow.md) and [responsive browser authoring prototype](../prototype/web/authoring/index.html). This prototype is explicitly mock-only; native authoring implementation and screenshot acceptance remain F002-05/09/11.

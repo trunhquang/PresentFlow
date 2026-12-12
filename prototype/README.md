@@ -47,3 +47,6 @@ Review 18 routes at 1440/1024/768/390/375px; verify visible labels, keyboard, co
 
 ## Notes on design decisions
 Web teacher and projector remain the main classroom control/large-screen surfaces. Flutter is a first-class mobile design for both teacher and student (with mobile-specific layouts; projector is preview only). One shared product vocabulary and colors; platform-specific controls and fonts are allowed. AI text generation and file imports show demo fixtures only. QR visual is a join-code/link design; scannable QR, real imports, session lifecycle, persisted notes, reporting history and role enforcement require backend features.
+
+## Feature 002 authoring design review
+Serve prototype/web as above, then open http://localhost:8080/authoring/ . This separate responsive browser mock demonstrates S04/S05 manual/paste, sample topic generation, sample PPTX warning/review, editing, AI compare, stale suggestion, offline/conflict and explicit approve/clone. Does not read PPTX bytes, call AI, persist server state or run native Flutter. See [clarification](../specs/002-ai-slide-authoring/clarification.md) and [native wireflow](../specs/002-ai-slide-authoring/flutter-wireflow.md). CI runs authoring/smoke.cjs via prototype-checks, preserving original smoke tests; screenshot evidence is design-only.

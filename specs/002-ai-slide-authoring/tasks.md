@@ -1,8 +1,9 @@
 # Feature 002 proposed task checklist
 
-All unchecked; no Feature 002 code or tests in F001-19. Sequence is a proposal for review.
+F002-01 design artifacts submitted for review; all production tasks unchecked. No production authoring, AI call or parser yet. Sequence proposed.
 
 - [ ] F002-01 Clarify R01–R05/R08, provider/model/privacy/budget, importer limits and review UI wireflows S04/S05 on Web + Flutter. (T01/T14)
+  Review artifacts: [clarification](clarification.md), [Flutter wireflow](flutter-wireflow.md), [interactive browser mock](../../prototype/web/authoring/index.html). Await prototype CI evidence, user design/provider/limits/contract approval. F002-01 remains unchecked.
 - [ ] F002-02 Authoring schema, draft version contract, templates and migrations; prove approved revision/session immutability. (R01/R08)
 - [ ] F002-03 Owner/entitlement-scoped draft CRUD, ordered slides, clone, approve; DB races and negative cross-room/draft ID tests. (R01/R08)
 - [ ] F002-04 Web authoring manual/paste/template/preview/version conflict and retry. (R01/R08)

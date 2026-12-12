@@ -1,6 +1,6 @@
 # Feature 001 — Secure multi-room live presentation
 
-Status: implemented and CI-accepted for Feature 001 scoped live presentation baseline (2026-12-12); F001-19 final traceability PR pending review/merge. Scope R09, R10, R14, R15, R25 (slide/asset part); quiz-answer gating is separately implemented in 005. Dependency: prototype quality gate PR #2 passed and merged (run 48497823683). Source: PRD, architecture, Focus Presentation design (formerly Focus Classroom), S03/S07–S13/S18, T03/T06/T10/T12. This is a manually authored Spec Kit-style artifact, not a claim that Spec Kit CLI was executed.
+Status: implemented and CI-accepted for Feature 001 scoped live presentation baseline (2026-12-12); F001-19 final traceability PR #20 merged fb784d1; all 19 tasks closed in CI scope. Scope R09, R10, R14, R15, R25 (slide/asset part); quiz-answer gating is separately implemented in 005. Dependency: prototype quality gate PR #2 passed and merged (run 48497823683). Source: PRD, architecture, Focus Presentation design (formerly Focus Classroom), S03/S07–S13/S18, T03/T06/T10/T12. This is a manually authored Spec Kit-style artifact, not a claim that Spec Kit CLI was executed.
 
 ## User stories and acceptance
 
