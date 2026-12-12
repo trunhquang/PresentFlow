@@ -59,10 +59,15 @@ export function registerImportRoutes(app:FastifyInstance,service:AuthoringServic
     try{
       const version=versions.get(request);
       if(version===undefined||!Buffer.isBuffer(request.body)||request.body.length===0)throw invalid();
+      // The draft or entitlement can change while the body is being received.
+      // Recheck after buffering, without holding a transaction across parsing.
+      const owner=principal(request),revisionId=request.params.revisionId;
+      await service.prepareImport(owner,revisionId,version);
+      if(reply.raw.destroyed)throw new AuthError(503,'CONNECTION_LOST');
       const extracted=await parser.parse(request.body);
       // If the client disconnected during parsing, don't create an abandoned candidate.
       if(reply.raw.destroyed)throw new AuthError(503,'CONNECTION_LOST');
-      return reply.code(201).send({candidate:await service.stageImport(principal(request),request.params.revisionId,version,extracted)});
+      return reply.code(201).send({candidate:await service.stageImport(owner,revisionId,version,extracted)});
     }finally{versions.delete(request);active=false;}
   });
   app.get<{Params:Params}>(path,async request=>({candidate:await service.getImport(principal(request),request.params.revisionId)}));

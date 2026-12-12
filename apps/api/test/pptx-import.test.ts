@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {randomUUID,randomBytes} from 'node:crypto';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {join} from 'node:path';
+import {Readable} from 'node:stream';
 import {Pool} from 'pg';
 import {generateKeyPair,exportJWK,createLocalJWKSet,SignJWT} from 'jose';
 import {migrate} from '../src/db/migrate.js';
@@ -50,7 +51,7 @@ test('F002-07 private import real backend and worker',{skip:(!url||!fixture)&&pr
     const req=(method:Method,path:string,body?:unknown,who:string|null=token)=>api.inject({method,url:path,
       headers:{...(who?{authorization:'Bearer '+who}:{}),...(body===undefined?{}:{'content-type':'application/json'})},
       payload:body===undefined?undefined:JSON.stringify(body)});
-    const upload=(d:DraftView,data:Buffer=bytes,who:string|null=token,mime=PPTX_MIME,version=d.draftVersion)=>api.inject({
+    const upload=(d:DraftView,data:Buffer|Readable=bytes,who:string|null=token,mime=PPTX_MIME,version=d.draftVersion)=>api.inject({
       method:'POST',url:imports(d),headers:{...(who?{authorization:'Bearer '+who}:{}),'content-type':mime,'x-pf-draft-version':String(version)},payload:data});
     type Response=Awaited<ReturnType<typeof req>>;
     const check=(r:Response,status:number,code?:string)=>{
@@ -140,7 +141,23 @@ test('F002-07 private import real backend and worker',{skip:(!url||!fixture)&&pr
       assert.equal(await new AuthoringService(p,auth).pruneImports(),1);
       assert.equal(await count(),0);assert.deepEqual(await get(d),d);
     });
-    await run('PI-09','revalidate entitlement and version after real worker',async()=>{
+    await run('PI-09','revalidate entitlement and version during upload and after real worker',async()=>{
+      // The second request proves the first passed admission and owns the slot.
+      // Commit the change between chunks, before Fastify receives the final byte.
+      const streaming=(change:()=>Promise<void>)=>Readable.from((async function*(){
+        yield bytes.subarray(0,1);
+        check(await upload(d),429,'IMPORT_BUSY');
+        await change();
+        yield bytes.subarray(1);
+      })());
+      const calls=parseCalls;
+      try{
+        check(await upload(d,streaming(async()=>{await p.query('UPDATE users SET teacher_entitled=false WHERE id=$1',[owner]);})),403,'FORBIDDEN');
+      }finally{await p.query('UPDATE users SET teacher_entitled=true WHERE id=$1',[owner]);}
+      const uploading=d;
+      check(await upload(uploading,streaming(async()=>{d=check(await save(uploading,'Edit during upload'),200).json();})),409,'STALE_DRAFT');
+      assert.equal(d.draftVersion,uploading.draftVersion+1);
+      assert.equal(parseCalls,calls);assert.equal(await count(),0);
       afterParse=async()=>{await p.query('UPDATE users SET teacher_entitled=false WHERE id=$1',[owner]);};
       check(await upload(d),403,'FORBIDDEN');
       await p.query('UPDATE users SET teacher_entitled=true WHERE id=$1',[owner]);assert.equal(await count(),0);
