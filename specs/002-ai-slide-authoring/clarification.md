@@ -1,8 +1,8 @@
 # F002-01 — Requirements clarification, contracts and UI/UX review
 
-Status: PROPOSED, review gate open. Feature 001 closure accepted on PR20. R01/R02/R03/R04/R05/R08, T01 and T14 scoped. General-purpose Presenter/Participant vocabulary. Education (TicketBox lesson) and Product Workshop (product launch) remain two mandatory synthetic contexts. No real AI call, PPTX parser, new production routes or migration in this PR.
+Status: APPROVED by user, F002-01 merged in PR #21 (bc918c5). Feature 001 closure accepted on PR20. R01/R02/R03/R04/R05/R08, T01 and T14 scoped. General-purpose Presenter/Participant vocabulary. Education (TicketBox lesson) and Product Workshop (product launch) remain two mandatory synthetic contexts. No real AI call, PPTX parser, new production routes or migration in this PR.
 
-## Decisions for approval
+## Approved design decisions (recorded proposals)
 
 | Decision | Proposal | Rationale / constraint |
 |---|---|---|
@@ -15,7 +15,7 @@ Status: PROPOSED, review gate open. Feature 001 closure accepted on PR20. R01/R0
 | D07 | Approval freezes complete nonempty draft transactionally; new edits clone to new revision; active live session pinned | Never modify approved or live revision, approval does not publish/start |
 | D08 | Initial budgets below as configurable hard ceilings for evaluation, not commercial plan | Product/security approval before implementation |
 
-### Proposed caps (not measured or final)
+### Approved initial caps (configuration ceilings, not measured or commercial guarantees)
 - Draft: 1–60 slides, title 200 Unicode scalars, body 8,000, speaker notes 8,000 per slide; deck title 200, pasted text 40,000. AI generate 1–20 requested slides, exact count; allow manual add to 60. Normalize/validate Unicode, preserve line breaks, explicit errors; never silently truncate.
 - AI: only user-selected plain text or topic/audience, <= 24,000 input characters per request, output <= 8,000 tokens, one concurrent job per presenter, 10 requests per presenter per hour, proposed 30/day, one active generation per draft; 60-second provider timeout and one bounded retry for transient failure only (honor Retry-After; no unbounded repeat or auto retry after ambiguous billable completion). Reserve budget before calls. Proposed hard cap USD 0.20/request and USD 2/day/presenter, estimate from pinned model prices and token ceiling; if cannot enforce, block rather than exceed. Confirm real rates/account limits and organization-level cap before enabling. No live pricing or performance guarantee. No provider secrets in apps/repo/logs.
 - Import: .pptx only, <= 20 MiB compressed, <= 100 MiB actual decompressed bytes total, <= 1,500 entries, <= 20 MiB per entry, <= 100:1 ratio plus absolute bound, <= 60 slides, XML depth <= 64; 30s wall deadline, 256 MiB memory proposed worker limit; no network, no arbitrary executable content, no XML DTD/entities, no traversal/duplicate entries, no encrypted/macros/OLE/external rel fetching. Reject entire archive on hard policy violation; warn unsupported layout/animation/charts/SmartArt/media/fonts, do not fetch external references. Source temporary private storage <= 24h max, delete on success/cancel/failure and cleanup abandoned jobs; preserve extracted draft only after explicit apply. Bounds must be proven by adversarial tests and may be adjusted before approval.
@@ -49,8 +49,10 @@ Wireflow and responsive interactive prototype: [authoring preview](../../prototy
 Candidate OpenAI Responses API supports structured output via schema (official documentation: https://platform.openai.com/overview and https://platform.openai.com/docs/guides/structured-outputs). Use strict JSON schema (slide title/body/notes/template and optional source IDs; no HTML/URL/executable output); validate independently, exact count and bounds, handle refusal/incomplete/schema failure/timeout. No direct model network calls/tools. OpenAI API price reference https://platform.openai.com/pricing/; privacy/retention reference https://platform.openai.com/docs/guides/your-data. Verify actual account availability, data controls/retention terms, supported schema/model, regional policy, rate/budget and user disclosure; do not imply zero data retention or no charges. Project-level API key from secret store only, environment disabled by default, use synthetic education/workshop samples for real integration. Model selected after small evaluation: 20 synthetic requests across two contexts; Vietnamese coherence, schema validity, count, hallucination, cost and latency; report measured results, not fabricated. No paid requests in design phase.
 
 ## Acceptance checklist for design review, not product
-- [ ] Approve desktop and Flutter mobile/tablet wireflows, source chooser, editor, AI review, warning/error and approval states.
-- [ ] Approve proposed provider, model selection process, data transfer/retention and budgets; provide API credential through secret management only at implementation.
-- [ ] Approve import policy, resource limits, temporary storage cleanup, unsupported layout UX.
-- [ ] Approve draft version/approval/immutable contract and explicit offline limitation.
-- [ ] Design prototype CI with responsive screenshots and behavior assertions; actual device and real API/provider/parse remain F002-02–12.
+- [x] Approve desktop and Flutter mobile/tablet wireflows, source chooser, editor, AI review, warning/error and approval states.
+- [x] Approve proposed provider, model selection process, data transfer/retention and budgets; provide API credential through secret management only at implementation.
+- [x] Approve import policy, resource limits, temporary storage cleanup, unsupported layout UX.
+- [x] Approve draft version/approval/immutable contract and explicit offline limitation.
+- [x] Design prototype CI with responsive screenshots and behavior assertions; actual device and real API/provider/parse remain F002-02–12.
+
+Approval record: user approved 6/6 checklist items; [PR21 review](https://github.com/trunhquang/PresentFlow/pull/21#issuecomment-7645339982), Prototype 48935781656 and Foundation 48935781659 PASS. This authorizes OpenAI Responses API candidate as the first provider and proposed ceilings; no concrete model name was previously supplied, account availability/privacy and pinned model evaluation remain operational gates. See [F002-02 schema contract](schema-contract.md) for the frozen core request/response definitions. No actual AI, import or native authoring test yet.

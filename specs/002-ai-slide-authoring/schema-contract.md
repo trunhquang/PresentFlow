@@ -1,0 +1,37 @@
+# F002-02 — Authoring schema and version contract (R01, R08)
+
+Status: implementation submitted; acceptance pending exact-head CI. F002-01 user design approval and merged PR21 are recorded in [review](https://github.com/trunhquang/PresentFlow/pull/21#issuecomment-7645339982), merge bc918c5. This is a schema/contract task, not a claim of working authoring UI or API. Preserve all F001 wire payloads and security gates.
+
+## Data model
+| Table | Addition | Invariant |
+|---|---|---|
+| deck_revisions | draft_version integer nullable, revision_title text nullable, source_revision_id uuid nullable | NULL = historical F001; managed drafts start at 1, version advances by exactly one; source optional and older approved revision in same deck/room; title and lineage pinned; approved rows immutable |
+| slides | template text not null default content; title/content/quiz allowlist | For managed revisions 1..60 ordinal, nonblank <=200 scalar title, body/notes <=8000; identity immutable; approved slide/asset mutations denied |
+| sessions | Existing pinned deck_revision_id and release FK unchanged | Only approved revisions can start; old sessions never switch to new revision |
+| decks | Existing catalog title | Managed revision display uses revision_title; legacy fallback stays decks.title; no rename endpoint added |
+
+Migration 006 is additive; old files/checksums unchanged, no destructive backfill, no legacy ordinal normalization. Legacy approved revisions remain immutable; legacy draft_version NULL may not be converted in place. All existing slides default content, no Feature001 DTO template field added yet. Existing F001 fixtures can create legacy records; future authoring service MUST create versioned records only. New draft can be empty at creation, approval requires 1..60 contiguous ordinals. New authoring limits apply only to managed revisions. Existing unique ordinal is not deferrable: future full-order update must avoid temporary collisions (e.g. delete/reinsert unapproved text-only slides within one locked transaction, preserving stable IDs, or a separately reviewed safe algorithm). Do not delete referenced assets; see clone/edit constraint below.
+
+## Frozen core authoring contract (no routes yet)
+See [authoring.schema.json](../../contracts/authoring.schema.json) and runtime TypeScript parser.
+- POST /v1/rooms/:roomId/decks: {title}, create empty managed draft version 1. GET /v1/rooms/:roomId/decks and GET /v1/drafts/:revisionId: owner/entitled, no-store; private DraftView (including approval state, title, lineage and ordered slides) for managed revisions. Legacy read/clone needs explicit compatibility handling.
+- PUT /v1/drafts/:revisionId: {title, expectedDraftVersion, slides:[{slideId:null or existing UUID,title,body,speakerNotes,template}]}. Array order determines ordinal, not client ordinal. Null requests a server-generated ID; non-null must belong to this draft, canonicalized, duplicate IDs rejected, stable retained IDs. Full replacement atomic; new rows never borrow foreign IDs. Return whole acknowledged DraftView with version+1. 1..60 slides, Unicode scalar bounds, CR/CRLF normalized to LF for body/notes; reject lone surrogate/control and invalid fields. No silent truncation. Per-route JSON body limit proposed 8 MiB (global 64 KiB unchanged); must enforce at API/proxy before parsing and verify maximum escaped Unicode request.
+- POST /v1/drafts/:revisionId/approve: {expectedDraftVersion}. Saved content unchanged; approvedAt set on server, same draft version; explicit user action, no session side effect. Reject empty, invalid, stale or already approved; unresolved import warnings/jobs enforced in later import/AI features. No approved mutation.
+- POST /v1/drafts/:revisionId/clone: {expectedDraftVersion} for managed approved source; new revision ID and version 1, same room/deck, source_revision_id set, new slide IDs. Older legacy source has no version: separate compatibility contract required before exposing legacy clone; preserve historical content or reject explicitly. Allocate next revision under deck row lock. Do not assume all legacy fixtures are authoring-ready.
+- Error responses {code,message}, no SQL/internal content. 401/403/404 ownership, 422 input, 409 STALE_DRAFT/REVISION_APPROVED/VERSION_EXHAUSTED/INVALID_TRANSITION; no automatic overwrite. Lost save response -> refetch and reconcile; exact retry receipt not implemented. AI/import jobs and budget schema deferred to F002-06/08, must bind sourceDraftVersion.
+- Lock order: identity entitlement, room owner, deck (when allocating revision), parent revision FOR UPDATE, child slide/asset rows. For every write check scope/approval and expected version under same transaction. Save advances version exactly once, full changes and increment commit or roll back together. Approval uses CAS on current saved version. Reject version overflow without wraparound. Database protects monotonic transitions and immutability; does not independently authenticate HTTP users or guarantee arbitrary privileged SQL edits increment version. F002-03 must centralize writes through this contract and adversarial tests. No direct client DB access.
+- Existing assets.object_key is unique and current resource store uses content-addressed keys. Do NOT silently clone/delete or duplicate assets by changing the hash. Text-only managed slides in this task. For F002-03, explicit reject with CLONE_UNSUPPORTED_ASSETS or design and test shared immutable asset references before permitting asset-bearing clone. Preserve current asset guard and R25. Import of embedded graphics remains out of text-first MVP. No unsupported data loss.
+
+## Acceptance matrix
+| Group | Required real evidence |
+|---|---|
+| AS-01 | Migrate real isolated schema through 001–005, existing approved legacy deck and live session gap 1/7; apply 006 once, original checksums/ledger unchanged |
+| AS-02 | New managed shape/version and clone scope; no in-place legacy conversion |
+| AS-03 | Unicode limits, templates, duplicate ordinal, 60 boundary |
+| AS-04 | Empty/gapped draft cannot approve/start; workspace excludes draft; no authoring HTTP route exposed |
+| AS-05 | Actual two-connection CAS lock, stale write loses and failed edit rolls back version/content |
+| AS-06 | Observed edit-before-approve and approve-before-edit lock queues; loser does not mutate, invalid version transitions denied |
+| AS-07 | Existing real signed-auth session/join/workspace/snapshot HTTP; approved slide/template/asset mutations denied; catalog rename cannot alter pinned managed title; participant DTO unchanged |
+| AS-08 | New approved clone with independent IDs, old ledger and legacy session unchanged, cross-session guest denied |
+
+Four additional pure contract tests cover Unicode/normalization, strict request allowlists, duplicate ID and bounds, shared schema alignment. Eight DB groups run on real disposable PostgreSQL, three observed lock queues required; no skips in CI. Tests use trusted SQL for planned authoring operations and existing F001 HTTP for live verification; not CRUD endpoint tests. Evidence file authoring-schema-acceptance.json binds exact checkout, PostgreSQL version, migration and case results; Foundation uploads it and verifies 8 groups/3 real lock proofs. Retain existing 103 API baseline and TX/SEC/Android multi-client gates; full T01/T14 and R01/R08 not yet accepted. F002-02 remains unchecked until CI and review. RK-06 still OPEN.

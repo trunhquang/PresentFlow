@@ -1,10 +1,11 @@
 # Feature 002 proposed task checklist
 
-F002-01 design artifacts submitted for review; all production tasks unchecked. No production authoring, AI call or parser yet. Sequence proposed.
+F002-01 approved and merged. F002-02 schema/contract in implementation; no authoring CRUD, AI call or PPTX parser yet.
 
-- [ ] F002-01 Clarify R01–R05/R08, provider/model/privacy/budget, importer limits and review UI wireflows S04/S05 on Web + Flutter. (T01/T14)
-  Review artifacts: [clarification](clarification.md), [Flutter wireflow](flutter-wireflow.md), [interactive browser mock](../../prototype/web/authoring/index.html). Await prototype CI evidence, user design/provider/limits/contract approval. F002-01 remains unchecked.
+- [x] F002-01 Clarify R01–R05/R08, provider/model/privacy/budget, importer limits and review UI wireflows S04/S05 on Web + Flutter. (T01/T14)
+  Review artifacts: [clarification](clarification.md), [Flutter wireflow](flutter-wireflow.md), [interactive browser mock](../../prototype/web/authoring/index.html). User approved 6/6; exact head 3f17c91, checkout acc3c79, Prototype 48935781656 (2/2), Foundation 48935781659 (4/4), artifact 16600041012; [approval](https://github.com/trunhquang/PresentFlow/pull/21#issuecomment-7645339982), merged bc918c5. OpenAI provider/limits approved; exact model selection after evaluation, no provider request yet.
 - [ ] F002-02 Authoring schema, draft version contract, templates and migrations; prove approved revision/session immutability. (R01/R08)
+  Implementation submitted: [schema contract and acceptance](schema-contract.md); migration 006, four pure contract tests, AS-01–08 real PostgreSQL cases with three lock proofs. Await CI and evidence.
 - [ ] F002-03 Owner/entitlement-scoped draft CRUD, ordered slides, clone, approve; DB races and negative cross-room/draft ID tests. (R01/R08)
 - [ ] F002-04 Web authoring manual/paste/template/preview/version conflict and retry. (R01/R08)
 - [ ] F002-05 Native Flutter equivalent authoring and adaptive keyboard-safe editor. (R01/R08)
