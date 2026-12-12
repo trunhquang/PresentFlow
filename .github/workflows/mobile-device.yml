@@ -228,7 +228,7 @@ jobs:
     runs-on: ubuntu-24.04
     needs: [android-apk, android-input]
     if: github.event_name != 'workflow_dispatch' || !inputs.input_only
-    timeout-minutes: 70
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -376,7 +376,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/pf-browser" --no-save --no-package-lock playwright@1.51.1
           "$RUNNER_TEMP/pf-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Real Android and Chromium integration against shared Fastify/PostgreSQL/Socket.IO
-        timeout-minutes: 28
+        timeout-minutes: 32
         run: |
           set -euo pipefail
           export PF_E2E_FIXTURE="$RUNNER_TEMP/android-fixture.json"
@@ -422,7 +422,7 @@ jobs:
           done
           curl --connect-timeout 2 --max-time 3 -fsS http://127.0.0.1:3100/ -o /dev/null
           export PF_MULTI_PROXY_READY="$RUNNER_TEMP/pf-multi-proxy.ready"
-          NODE_PATH="$RUNNER_TEMP/pf-browser/node_modules" timeout -k 10s 21m node apps/web/test/two-room-native.e2e.cjs > "$PF_ANDROID_EVIDENCE/multi-web.log" 2>&1 &
+          NODE_PATH="$RUNNER_TEMP/pf-browser/node_modules" timeout -k 10s 26m node apps/web/test/two-room-native.e2e.cjs > "$PF_ANDROID_EVIDENCE/multi-web.log" 2>&1 &
           COORD_PID=$!
           for attempt in $(seq 1 30); do
             if test -s "$PF_MULTI_PROXY_READY"; then break; fi
@@ -434,7 +434,7 @@ jobs:
           # offline the watcher checks only mappings, never enables the proxy.
           rm -f "$GUARD_READY" "$GUARD_STOP"
           GUARD="$GITHUB_WORKSPACE/apps/mobile/tool/ci/adb_reverse_guard.py"
-          timeout -k 2s 150s python3 "$GUARD" preflight 2>&1 | tee "$PF_ANDROID_EVIDENCE/adb-transport.log"
+          timeout -k 2s 240s python3 "$GUARD" preflight 2>&1 | tee "$PF_ANDROID_EVIDENCE/adb-transport.log"
           python3 "$GUARD" watch --ready "$GUARD_READY" --stop "$GUARD_STOP" >> "$PF_ANDROID_EVIDENCE/adb-transport.log" 2>&1 &
           WATCH_PID=$!
           for attempt in $(seq 1 45); do

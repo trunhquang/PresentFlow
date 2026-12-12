@@ -38,3 +38,5 @@ Four additional pure contract tests cover Unicode/normalization, strict request 
 
 ## CI transport follow-up
 First 3f94d38 Foundation passed AS-01–08, four contract tests and 116 API tests; Tablet E2E failed during fixture GET after observed ADB reverse loss. See [RK-06](../../docs/implementation/RK-06-ci-reliability.md). FIX-28 same-head rerun plus CI-only guard and real preflight fault injection; no authoring schema or production client behavior changes. New head must retain all original gates and verify per-profile transport manifests. Pending new CI, no F002-02 closure yet.
+
+FIX-34–39 follow-up: previous guard blocked both device jobs at initial HTTP probe. Host API, proxy, fixture and both actual emulator health routes now required before and after controlled loss; exact HTTP status/body and attempt diagnostics. No schema or production change. See RK-06; acceptance pending CI.

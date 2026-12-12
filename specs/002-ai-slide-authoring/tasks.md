@@ -20,3 +20,5 @@ F002-01 approved and merged. F002-02 schema/contract in implementation; no autho
 Entry: merge accepted F001-19 and approve design/contract. Exit: R01/R02/R03/R04/R05/R08 traced to verified implementation + test and evidence; T01/T14 scoped PASS, real AI required, no bypass. No full MVP claim.
 
 F002-02 CI mitigation (FIX-28–33): schema AS-01–08 and contract tests passed on 3f94d38, but Android Tablet lost fixture reverse mapping. [RK-06](../../docs/implementation/RK-06-ci-reliability.md) records observed loss, bounded recovery/preflight/fixture retries and new transport evidence. F002-02 remains unchecked until new exact-head CI and full matrix.
+
+FIX-34–39: d587504 Foundation PASS; both device E2E blocked by HTTP preflight. Layered host/proxy/emulator probes, bounded readiness, raw HTTP framing and evidence validation submitted. See RK-06. F002-02 remains pending new exact-head regression and full evidence matrix.

@@ -3,6 +3,8 @@
 import argparse
 from datetime import datetime, timezone
 import hashlib
+import http.client
+import io
 import json
 import os
 from pathlib import Path
@@ -16,6 +18,16 @@ HEALTH = {"api": {"status": "ready"},
 MAX_INCIDENTS = 3
 MAX_ATTEMPTS = 8
 RECOVERY_SECONDS = 35
+READINESS_SECONDS = 60
+READINESS_ATTEMPTS = 4
+MAX_HEALTH_BYTES = 4096
+LAYERS = {
+    'host-api': (3101, '/readyz', 'api'),
+    'host-proxy': (3103, '/readyz', 'api'),
+    'host-fixture': (3102, '/healthz', 'fixture'),
+    'emulator-api': (3101, '/readyz', 'api'),
+    'emulator-fixture': (3102, '/healthz', 'fixture'),
+}
 
 
 class TransportError(Exception):
@@ -63,32 +75,76 @@ def repair_plan(mappings, allow_boot=False):
     return needed
 
 
-def parse_probe(raw, expected):
-    headers, sep, body = raw.replace("\r\n", "\n").partition("\n\n")
-    if not sep or not re.match(r"^HTTP/1\.[01] 200(?: |$)", headers.split("\n")[0]):
-        raise TransportError("device HTTP probe not 200")
+def health_record(response, expected):
+    # Only numeric status and byte counts are reported on failure; never
+    # include arbitrary response text, headers, URLs, or credentials.
+    status = response.status
+    declared = response.length
+    if status != 200:
+        message = f"HTTP status={status}"
+        if status in (502, 503, 504):
+            raise TransportError(message)
+        raise GuardError(message)
+    if declared is not None and declared > MAX_HEALTH_BYTES:
+        raise GuardError(f"health body exceeds limit declared={declared}")
+    try:
+        body = response.read(MAX_HEALTH_BYTES + 1)
+    except (OSError, http.client.HTTPException) as e:
+        raise TransportError(f"HTTP body read failed status={status} error={type(e).__name__}") from None
+    if len(body) > MAX_HEALTH_BYTES:
+        raise GuardError("health body exceeds limit")
+    if declared is not None and len(body) != declared:
+        raise TransportError(f"HTTP truncated body status={status} bytes={len(body)} expected={declared}")
     try:
         value = json.loads(body)
-    except ValueError:
-        raise TransportError("device HTTP probe invalid JSON") from None
+    except (ValueError, UnicodeError):
+        raise TransportError(f"HTTP invalid JSON status={status} bytes={len(body)}") from None
     if value != expected:
-        raise GuardError("device HTTP probe unexpected service identity")
-    return value
+        raise GuardError(f"HTTP unexpected health identity status={status} bytes={len(body)}")
+    return {"httpStatus": status, "body": value, "responseBytes": len(body)}
 
 
-def adb(*args, seconds=5, deadline=None):
+class _ResponseSocket:
+    def __init__(self, raw):
+        self.raw = raw
+
+    def makefile(self, *args, **kwargs):
+        return io.BytesIO(self.raw)
+
+
+def parse_probe(raw, expected):
+    # Parse bytes using the standard HTTP parser, including Content-Length
+    # and chunked bodies; do not strip response bytes or normalize CRLF.
+    if isinstance(raw, str):
+        raw = raw.encode("utf-8")
+    if len(raw) > 16384:
+        raise GuardError("raw health response exceeds limit")
+    response = http.client.HTTPResponse(_ResponseSocket(raw))
+    try:
+        try:
+            response.begin()
+        except (OSError, http.client.HTTPException, ValueError) as e:
+            raise TransportError(f"HTTP headers unavailable bytes={len(raw)} error={type(e).__name__}") from None
+        return health_record(response, expected)
+    finally:
+        response.close()
+
+
+def adb(*args, seconds=5, deadline=None, raw=False):
     if deadline is not None:
         seconds = min(seconds, deadline - time.monotonic())
         if seconds <= 0:
-            raise TransportError('recovery deadline exhausted')
+            raise TransportError('command deadline exhausted')
     try:
         r = subprocess.run(["adb", "-s", "emulator-5554", *args],
-                           capture_output=True, text=True, timeout=seconds)
+                           capture_output=True, text=not raw, timeout=seconds)
     except subprocess.TimeoutExpired:
         raise TransportError("adb timeout: " + args[0]) from None
     if r.returncode != 0:
-        raise TransportError("adb failed: " + args[0] + " rc=" + str(r.returncode))
-    return r.stdout.strip()
+        raise TransportError("adb failed: " + args[0] + " rc=" + str(r.returncode)
+                             + " stdout_bytes=" + str(len(r.stdout))
+                             + " stderr_bytes=" + str(len(r.stderr)))
+    return r.stdout if raw else r.stdout.strip()
 
 
 def snapshot(deadline=None):
@@ -122,21 +178,65 @@ def recover(reason, allow_boot=False):
     raise GuardError("bounded ADB recovery exhausted: " + reason)
 
 
-def probe(port, route, expected):
-    # Only fixed, credential-free health routes; never log response bytes.
-    cmd = (f"printf 'GET {route} HTTP/1.1\\r\\nHost: localhost\\r\\n"
-           f"Connection: close\\r\\n\\r\\n' | toybox nc -w 4 127.0.0.1 {port}")
-    return parse_probe(adb("shell", cmd, seconds=8), expected)
+def host_probe(port, route, expected, deadline):
+    seconds = min(5, deadline-time.monotonic())
+    if seconds <= 0:
+        raise TransportError("host readiness deadline exhausted")
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=seconds)
+    try:
+        connection.request("GET", route, headers={"Connection": "close"})
+        response = connection.getresponse()
+        return health_record(response, expected)
+    except (OSError, http.client.HTTPException) as e:
+        raise TransportError("host HTTP transport error=" + type(e).__name__) from None
+    finally:
+        connection.close()
 
 
-def prove_health():
-    return {"api": probe(3101, "/readyz", HEALTH["api"]),
-            "fixture": probe(3102, "/healthz", HEALTH["fixture"])}
+def probe(port, route, expected, deadline):
+    # A short-lived printf alone may half-close nc's input and cause the
+    # TCP proxy to close both sockets before the HTTP response returns.
+    # Hold stdin open while the server sends its Connection: close response.
+    # No fixture/token endpoint is queried; no arbitrary response is logged.
+    cmd = (f"(printf 'GET {route} HTTP/1.1\\r\\nHost: localhost\\r\\n"
+           f"Connection: close\\r\\n\\r\\n'; sleep 5) | toybox nc -w 4 127.0.0.1 {port}")
+    return parse_probe(adb("shell", "-T", cmd, seconds=9, deadline=deadline, raw=True), expected)
+
+
+def prove_health(phase, root):
+    deadline = time.monotonic() + READINESS_SECONDS
+    observations = []
+    for attempt in range(1, READINESS_ATTEMPTS+1):
+        if time.monotonic() >= deadline:
+            break
+        verified = {}
+        for layer, (port, route, identity) in LAYERS.items():
+            try:
+                fn = probe if layer.startswith("emulator-") else host_probe
+                record = fn(port, route, HEALTH[identity], deadline)
+                verified[layer] = record
+                observations.append({"attempt": attempt, "layer": layer,
+                                     "status": "PASS", **record})
+                log(f"PF_ADB_HTTP_LAYER_PASS phase={phase} attempt={attempt} layer={layer} port={port} status={record['httpStatus']} bytes={record['responseBytes']}")
+            except (TransportError, GuardError) as e:
+                observations.append({"attempt": attempt, "layer": layer,
+                                     "status": "FAIL", "reason": str(e)})
+                log(f"PF_ADB_HTTP_LAYER_FAIL phase={phase} attempt={attempt} layer={layer} port={port} {e}")
+                write_json(root / f"adb-readiness-{phase}.json", observations)
+                if isinstance(e, GuardError):
+                    raise
+                break
+            write_json(root / f"adb-readiness-{phase}.json", observations)
+        if list(verified) == list(LAYERS):
+            return {"attempts": attempt, "layers": verified}
+        if attempt < READINESS_ATTEMPTS:
+            time.sleep(max(0, min(attempt, deadline-time.monotonic())))
+    raise GuardError("bounded layered readiness exhausted: " + phase)
 
 
 def preflight(root, checkout, profile):
     initial = recover("initial", allow_boot=True)
-    before = prove_health()
+    before = prove_health("before", root)
     log("PF_ADB_PREFLIGHT_INITIAL: both device HTTP routes verified")
     # Actual negative case, BEFORE any client scenario. Remove only our ports.
     for local in EXPECTED:
@@ -146,15 +246,17 @@ def preflight(root, checkout, profile):
         raise GuardError("controlled removal did not remove both mappings")
     log("PF_ADB_FAULT_INJECTED: both owned mappings absent before E2E")
     restored = recover("controlled-loss")
-    after = prove_health()
+    after = prove_health("after", root)
     if not all(restored["repairs"][k] >= 1 for k in EXPECTED):
         raise GuardError("controlled loss did not restore both mappings")
     if snapshot() != EXPECTED:
         raise GuardError("mapping changed after preflight probe")
     result = {"status": "PASS", "checkout": checkout, "profile": profile,
-              "initial": initial, "beforeHealth": before,
+              "initial": initial, "beforeHealth": {"api": before["layers"]["emulator-api"]["body"], "fixture": before["layers"]["emulator-fixture"]["body"]},
+              "beforeLayers": before,
               "removedMappings": list(EXPECTED), "observedMissing": missing,
-              "restored": restored, "afterHealth": after}
+              "restored": restored, "afterHealth": {"api": after["layers"]["emulator-api"]["body"], "fixture": after["layers"]["emulator-fixture"]["body"]},
+              "afterLayers": after}
     write_json(root / "adb-preflight.json", result)
     (root / "multi-reverse.txt").write_text("\n".join(k+" "+v for k,v in EXPECTED.items())+"\n")
     log("PF_ADB_PREFLIGHT_PASS: actual reverse loss, restored both, emulator HTTP 200")
@@ -163,6 +265,14 @@ def preflight(root, checkout, profile):
 def validate_preflight(pre, checkout, profile):
     assert pre["status"] == "PASS" and pre["checkout"] == checkout and pre["profile"] == profile
     assert pre["beforeHealth"] == pre["afterHealth"] == HEALTH
+    for key in ("beforeLayers", "afterLayers"):
+        phase = pre[key]
+        assert 1 <= phase["attempts"] <= READINESS_ATTEMPTS
+        assert list(phase["layers"]) == list(LAYERS)
+        for layer, (_, _, identity) in LAYERS.items():
+            record = phase["layers"][layer]
+            assert record["httpStatus"] == 200 and record["body"] == HEALTH[identity]
+            assert 0 < record["responseBytes"] <= MAX_HEALTH_BYTES
     assert pre["removedMappings"] == list(EXPECTED) and pre["observedMissing"] == {}
     for phase in ("initial", "restored"):
         assert pre[phase]["mappings"] == EXPECTED
@@ -230,6 +340,17 @@ def validate_transport(root, checkout, profile):
     logs = (root / "adb-transport.log").read_text()
     assert "PF_ADB_FAULT_INJECTED:" in logs and "PF_ADB_PREFLIGHT_PASS:" in logs
     assert "PF_ADB_WATCH_PASS:" in logs and "PF_ADB_GUARD_FAIL:" not in logs
+    pre = json.loads(pre_path.read_text())
+    for phase in ("before", "after"):
+        records = json.loads((root / f"adb-readiness-{phase}.json").read_text())
+        final_attempt = pre[phase+"Layers"]["attempts"]
+        final = [r for r in records if r["attempt"] == final_attempt]
+        assert [r["layer"] for r in final] == list(LAYERS)
+        for r in final:
+            assert r["status"] == "PASS"
+            assert {k:r[k] for k in ("httpStatus", "body", "responseBytes")} == pre[phase+"Layers"]["layers"][r["layer"]]
+            assert f"PF_ADB_HTTP_LAYER_PASS phase={phase} attempt={final_attempt} layer={r['layer']}" in logs
+        assert all(1 <= r["attempt"] <= final_attempt and r["layer"] in LAYERS for r in records)
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
