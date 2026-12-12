@@ -37,6 +37,7 @@ Evidence: PR #4 locked-install CI 48504766903; PR #5 combined CI 48505182561. Fl
 ## Phase 4: acceptance
 - [x] F001-16 DB transaction tests for jump/skip, backtracking, duplicate receipt, stale concurrent command, ended session.
   Evidence: PR #17 merged ad2da73; Foundation CI 48760363007 (90/90 API tests, 9/9 transaction cases, 6/6 observed lock queues), Android CI 48760363029 (6/6) and acceptance artifact 16509607373. Android matrix 16510858254; no production/physical-device claims.
-- [ ] F001-17 API/socket/asset negative tests for direct ID guessing, wrong role/room, unpublished slides/thumbnails, speaker notes and other learner notes.
+- [x] F001-17 API/socket/asset negative tests for direct ID guessing, wrong role/room, unpublished slides/thumbnails, speaker notes and other learner notes.
+  Evidence: PR #18 merged ea41972, Foundation 48764963112 (103 API tests, 12/12 security groups; 225 denied HTTP, 59 denied asset lookups before storage read, 0 unauthorized storage reads); Android 48764963171 attempt 2 (6/6, matrix 16594632187). Initial Tablet VM-service connection failure did not recur on same commit; root cause unconfirmed. Security artifact 16511749563.
 - [ ] F001-18 Two-room multi-client E2E, late join, disconnect/reconnect, event gap, personal review and note draft; web/Flutter screen evidence.
 - [ ] F001-19 Record actual T03/T06/T10-slide/T12 results, review unresolved risks, update PRD traceability and converge. Do not claim full quiz-answer or full demo acceptance yet.

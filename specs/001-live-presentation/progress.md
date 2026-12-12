@@ -81,3 +81,9 @@ PR #17 exact head dc02380 passed Foundation CI 48760363007 (90/90 API tests, zer
 
 ## F001-17 — API, Socket and Asset Security
 Started from merged main ad2da73. Keep existing module/security and F001-16 transaction tests. Add 12 cross-surface security groups on a fresh isolated PostgreSQL schema, actual loopback Fastify HTTP + WebSocket, signed local synthetic JWT/guest credentials and real private file storage. Test unauthorized and out-of-scope identities, role/room/session and pinned-revision isolation, unreleased IDs/thumbnails, exact DTOs, authorized file bytes and denied storage reads, note ownership, forged client events, revocation/expiry/lost entitlement before delivery, terminal cleanup and default-off/raw deck routes. Run after other test files to avoid DB-wide realtime advisory-lock contention. No production authorization or migration change proposed. Await exact-head security-acceptance.json, all CI regression and review before marking F001-17 complete. F001-18 and F001-19 remain open.
+
+### F001-17 accepted and merged
+PR #18 merged ea41972; Foundation 48764963112 PASS (103 API tests; SEC-01–12 PASS; 225 denied HTTP, 59 asset denials before storage read, 0 unauthorized reads). Android 48764963171 attempt 2 PASS 6/6, evidence matrix 16594632187. Same-commit Tablet rerun recovered from a VM-service transport failure; no root-cause claim or production change.
+
+## F001-18 — Concurrent cross-platform acceptance
+Branch from ea41972. Extend both existing Android profile jobs with real Chromium + shared disposable API/PostgreSQL/Socket.IO, two concurrent rooms, real UI control, independent review, private draft, native TCP loss and browser offline, event gap, reconnect, late join and independent terminal state. Nine case groups per profile, 24 additional screenshots and two exact-checkout manifests; original F001-15 gates retained. See docs/implementation/F001-18-multi-client.md. Pending new CI and evidence. F001-19 remains open.

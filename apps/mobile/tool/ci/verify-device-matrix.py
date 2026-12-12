@@ -69,12 +69,32 @@ for profile in ("phone", "tablet"):
     log = (directory / "flutter-drive.log").read_text(errors="replace")
     assert "PF_DEVICE_PASS: education and product workshop real native UI" in log
     assert "PF_DEVICE_CHECK: presenter resources expanded collapsed and reopened" in log
-    profiles.append({"profile":profile,"acceptance_screenshots":len(screenshots),
+    multi_path = directory / "multi-client-acceptance.json"
+    multi = json.loads(multi_path.read_text())
+    assert multi["status"] == "PASS" and multi["checkout"] == commit and multi["profile"] == profile
+    assert multi["cases"] == [f"MC-{i:02}" for i in range(1,10)]
+    assert multi["rooms"] == 2 and multi["nativeClient"] == 1 and multi["webParticipantContexts"] == 4
+    assert multi["nativeInterruptedSockets"] > 0 and multi["nativeNewTcpConnections"] > 0
+    assert multi["webReconnected"] is True and multi["offlineDraftVersion"] == 2
+    assert multi["missedSequences"] == {"education":[2,3,4],"workshop":[2,3]}
+    assert "PF_MULTI_NATIVE_PASS:" in log
+    assert "PF_MULTI_WEB_PASS:" in (directory / "multi-web.log").read_text(errors="replace")
+    assert len(multi["nativeScreenshots"]) == len(multi["webScreenshots"]) == 6
+    for prefix, entries in (("multi-native-",multi["nativeScreenshots"]),("multi-web-",multi["webScreenshots"])):
+        for i, entry in enumerate(entries,1):
+            assert entry["file"].startswith(prefix+f"{i:02}-") and "/" not in entry["file"]
+            verify_png(directory / entry["file"],entry)
+    assert len({x["sha256"] for x in multi["nativeScreenshots"]+multi["webScreenshots"]}) == 12
+    profiles.append({"profile":profile,"multi_client_cases":len(multi["cases"]),
+                     "multi_client_screenshots":12,"multi_client_manifest_sha256":hashlib.sha256(multi_path.read_bytes()).hexdigest(),
+                     "acceptance_screenshots":len(screenshots),
                      "resource_diagnostics":len(diagnostics),
                      "manifest_sha256":hashlib.sha256(manifest_path.read_bytes()).hexdigest()})
 assert sum(p["acceptance_screenshots"] for p in profiles) == 22
 summary = {"status":"PASS","commit":commit,"profiles":profiles,
            "acceptance_screenshots":22,"acceptance_manifests":2,"resource_diagnostic_screenshots":4,
+           "multi_client_cases_per_profile":9,"multi_client_screenshots":24,"multi_client_manifests":2,
            "device_type":"Android emulator, not physical"}
 (root / "acceptance-matrix.json").write_text(json.dumps(summary,indent=2)+"\n")
 print("PF_MATRIX_PASS: 22 acceptance PNGs, 2 acceptance.json, 4 resource diagnostic PNGs")
+print("PF_MULTI_MATRIX_PASS: 9 cross-client cases per profile, 24 cross-client PNGs, 2 multi-client manifests")

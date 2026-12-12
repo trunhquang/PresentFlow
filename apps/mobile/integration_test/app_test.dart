@@ -117,6 +117,111 @@ Future<String> activeSession(PresentFlowApi api,Identity host,Map<String,dynamic
   final w=await api.workspace(host);
   return w.sessions.singleWhere((s)=>s.roomId==deck['room']).id;
 }
+
+// F001-18 barriers are CI-only and deliberately independent of the API
+// connection. Never use them as a substitute for assertions on the real UI.
+Future<Map<String,dynamic>?> coordination(String stage,{Map<String,dynamic>? send})async{
+  final client=HttpClient()..connectionTimeout=const Duration(seconds:3)..findProxy=((_)=>'DIRECT');
+  try{
+    final uri=Uri.parse('$handoff/coord/$stage');
+    final req=send==null?await client.getUrl(uri):await client.postUrl(uri);
+    req.followRedirects=false;
+    if(send!=null){req.headers.contentType=ContentType.json;req.write(jsonEncode(send));}
+    final res=await req.close().timeout(const Duration(seconds:5));
+    final value=await utf8.decoder.bind(res).join().timeout(const Duration(seconds:5));
+    if(send==null&&res.statusCode==404)return null;
+    expect(res.statusCode,send==null?200:201,reason:'CI barrier $stage');
+    return jsonDecode(value) as Map<String,dynamic>;
+  }finally{client.close(force:true);}
+}
+Future<void> publish(String name,[Map<String,dynamic> value=const {'ok':true}])async{
+  await coordination(name,send:value);
+  print('PF_MULTI_NATIVE_STEP: $name');
+}
+Future<Map<String,dynamic>> awaitStage(WidgetTester t,String name,{int seconds=100})async{
+  final stop=DateTime.now().add(Duration(seconds:seconds));
+  do{
+    final value=await coordination(name);
+    if(value!=null)return value;
+    await t.pump(const Duration(milliseconds:150));
+    await Future<void>.delayed(const Duration(milliseconds:250));
+  }while(DateTime.now().isBefore(stop));
+  fail('CI multi-client barrier timeout: $name');
+}
+Future<void> multiClient(WidgetTester t,Map<String,dynamic> data,PresentFlowApi api,Identity host,
+    Map<String,dynamic> deck,Map<String,dynamic> workshop)async{
+  final slides=List<String>.from(deck['slides'] as List);
+  final ws=List<String>.from(workshop['slides'] as List);
+  await tap(t,find.text('Tham gia phiên khác'),'cross return to join');
+  await tap(t,find.text('Tôi là người trình bày'),'cross presenter');
+  await login(t,data['host'] as String);
+  await openRoomAndStart(t,workshop);
+  final wid=await activeSession(api,host,workshop),wcode=await invite(t);
+  await publish('native-room',{'id':wid,'code':wcode});
+  final browser=await awaitStage(t,'browser-ready');
+  final aid=browser['id'] as String,acode=browser['code'] as String;
+  expect(aid==wid,false);
+  // The other room has active Web participants before this native UI command.
+  await tap(t,key('jump-${ws[3]}'),'cross native workshop jump');
+  await seen(t,find.text('Sequence 1'),'cross native workshop committed');
+  expect((await api.snapshot(host,wid)).released.map((s)=>s.ordinal),[1,7]);
+  await shot(t,'multi-native-01-workshop-presenter');
+  await publish('native-workshop-moved');
+  await awaitStage(t,'workshop-observed');
+  // Leave presenter workspace, not the running Workshop session.
+  await hostBackAndLogout(t);
+  await join(t,acode,'Cross native attendee');
+  await seen(t,key('participant-stage-${slides[0]}'),'cross education initial');
+  await publish('native-joined');
+  await awaitStage(t,'education-advanced');
+  await seen(t,key('participant-stage-${slides[1]}'),'cross web next reaches Android');
+  await seen(t,find.text('Sequence 1'),'cross education sequence one');
+  await selectRelease(t,1);
+  await seen(t,key('participant-stage-${slides[0]}'),'cross independent review');
+  await seen(t,find.text('Mini Live · Slide 2'),'cross mini live two');
+  expect(key('released-3'),findsNothing);
+  expect(find.textContaining('PRIVATE_NOTES'),findsNothing);
+  await shot(t,'multi-native-02-review');
+  await tap(t,find.text('Ghi chú'),'cross native note');
+  await seen(t,key('note-input'),'cross note loaded');
+  await enter(t,'note-input','Cross native baseline');
+  await waitFor(t,()=>find.text('Version 1').evaluate().isNotEmpty&&find.text('Đã lưu').evaluate().isNotEmpty,'cross baseline saved');
+  await publish('native-review');
+  await awaitStage(t,'offline-ready');
+  // Real TCP bridge closed all Android sockets and refuses new connections.
+  await waitFor(t,()=>find.textContaining('Mất kết nối — bản gần nhất').evaluate().isNotEmpty,'cross real Android offline',seconds:40);
+  expect(find.text('Sequence 1'),findsOneWidget);
+  expect(find.text('Mini Live · Slide 2'),findsOneWidget);
+  await enter(t,'note-input','Cross native offline draft');
+  await seen(t,find.text('Bản nháp ngoại tuyến'),'cross offline draft retained');
+  expect(t.widget<TextField>(key('note-input')).controller!.text=='Cross native offline draft',true);
+  await shot(t,'multi-native-03-offline-draft');
+  await publish('native-draft');
+  await awaitStage(t,'online-ready');
+  await waitFor(t,()=>find.text('Đã kết nối realtime').evaluate().isNotEmpty&&
+    find.text('Sequence 4').evaluate().isNotEmpty&&find.text('Mini Live · Slide 7').evaluate().isNotEmpty,'cross reconnect missed events',seconds:50);
+  expect(key('released-3'),findsNothing);
+  expect(find.text('Ghi chú riêng · Slide 1'),findsOneWidget);
+  expect(t.widget<TextField>(key('note-input')).controller!.text=='Cross native offline draft',true);
+  await waitFor(t,()=>find.text('Version 2').evaluate().isNotEmpty&&find.text('Đã lưu').evaluate().isNotEmpty,'cross draft flushed after reconnect',seconds:40);
+  await shot(t,'multi-native-04-recovered-draft');
+  await tap(t,find.text('Go Live — Về bài trình chiếu'),'cross go live');
+  await seen(t,key('participant-stage-${slides[3]}'),'cross follows slide seven');
+  expect(key('pinned-mini'),findsNothing);
+  expect(find.textContaining('PRIVATE_NOTES'),findsNothing);
+  await shot(t,'multi-native-05-go-live');
+  await publish('native-recovered');
+  await awaitStage(t,'education-ended');
+  await seen(t,find.text('Phiên trình chiếu đã kết thúc'),'cross native terminal');
+  expect(key('note-input'),findsNothing);
+  expect(key('pinned-mini'),findsNothing);
+  await shot(t,'multi-native-06-ended');
+  await publish('native-ended');
+  await awaitStage(t,'browser-finished');
+  expect(t.takeException(),isNull);
+  print('PF_MULTI_NATIVE_PASS: workshop UI command, concurrent education review, TCP loss, event gap, draft recovery and terminal');
+}
+
 void main(){
   // Dart top-level variables are lazy: initialize eagerly BEFORE testWidgets
   // can install the default widget binding and its HTTP mock.
@@ -262,6 +367,7 @@ void main(){
       expect(key('note-input'),findsNothing);expect(key('pinned-mini'),findsNothing);
       await shot(t,'10-workshop-ended');
       expect(t.takeException(),isNull);
+      if(const bool.fromEnvironment('PF_MULTI_CLIENT'))await multiClient(t,data,api,host,deck,workshop);
       print('PF_DEVICE_PASS: education and product workshop real native UI, auth, release, realtime, notes, materials, terminal');
     }catch(_){
       if(surfaceReady){
@@ -274,5 +380,5 @@ void main(){
       await t.pumpWidget(const SizedBox.shrink());await t.pump();
       binding.testTextInput.unregister();
     }
-  },timeout:const Timeout(Duration(minutes:5)));
+  },timeout:const Timeout(Duration(minutes:12)));
 }
