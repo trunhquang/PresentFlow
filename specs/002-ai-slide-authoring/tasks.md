@@ -1,6 +1,6 @@
 # Feature 002 proposed task checklist
 
-F002-01 through F002-05 accepted and merged in scoped authoring. FIX-40–44 accepted. F002-06 isolated PPTX parser submitted for exact-head CI; no upload/review or real AI yet.
+F002-01 through F002-06 accepted and merged in scoped authoring/parser acceptance. FIX-40–44 accepted. F002-07 private import/review implementation submitted; exact-head acceptance pending. No real AI yet.
 
 - [x] F002-01 Clarify R01–R05/R08, provider/model/privacy/budget, importer limits and review UI wireflows S04/S05 on Web + Flutter. (T01/T14)
   Review artifacts: [clarification](clarification.md), [Flutter wireflow](flutter-wireflow.md), [interactive browser mock](../../prototype/web/authoring/index.html). User approved 6/6; exact head 3f17c91, checkout acc3c79, Prototype 48935781656 (2/2), Foundation 48935781659 (4/4), artifact 16600041012; [approval](https://github.com/trunhquang/PresentFlow/pull/21#issuecomment-7645339982), merged bc918c5. OpenAI provider/limits approved; exact model selection after evaluation, no provider request yet.
@@ -12,9 +12,10 @@ F002-01 through F002-05 accepted and merged in scoped authoring. FIX-40–44 acc
   Accepted: [Web editor contract and acceptance](web-slide-editor.md). WE-01–10, 13 visually reviewed Web PNGs, 5 widths, two contexts; PR24 head 3d51d1a / checkout 9b41c1e, 10/10 CI; merged 774809c. [Acceptance](https://github.com/trunhquang/PresentFlow/pull/24#issuecomment-7649091346).
 - [x] F002-05 Native Flutter equivalent authoring and adaptive keyboard-safe editor. (R01/R08)
   Accepted: [Native editor closure](native-slide-editor.md). PR25 e027f2f / checkout 847bd7a, 10/10 CI, 16 FE, 103 PNGs / 19 manifests, FIX-40–44 PASS; merged df31eba. [Acceptance](https://github.com/trunhquang/PresentFlow/pull/25#issuecomment-7650227661).
-- [ ] F002-06 Isolated PPTX parser/security spike: archive bounds, safe XML/relationships, editable extraction, fidelity warnings. (R04/T14)
-  Implementation submitted: [Secure parser and gate](secure-pptx-parser.md), 46 isolated-worker cases (PX-01–46), independent runtime CLI checks, parser evidence manifest. Require Foundation 5/5 and Android 6/6 on exact head, 103 existing PNGs + 19 existing acceptance manifests + one parser manifest. No upload, persistence or client import yet.
+- [x] F002-06 Isolated PPTX parser/security spike: archive bounds, safe XML/relationships, editable extraction, fidelity warnings. (R04/T14)
+  Accepted: [parser and sandbox closure](secure-pptx-parser.md#f002-06-closure). PX-01–46 PASS (8 accepted / 38 rejected), independent runtime CLI and actual resource/sandbox checks PASS; PR26 b7be842 / checkout 6c1d5f3, Foundation 48965890250 5/5 + Android 48965890255 6/6 first attempt, 103 PNGs / 20 manifests verified; merged c77d18a. [Acceptance](https://github.com/trunhquang/PresentFlow/pull/26#issuecomment-7650848163).
 - [ ] F002-07 Private upload/import review flow Web + Flutter; cleanup and no raw deck exposure. (R04/T14)
+  Implementation submitted: [private import contract and gate](private-pptx-import.md). Additive 007; PI-01–13 actual PostgreSQL/API/worker, WI-01–06 actual Chromium/API/worker, NI-01–04 per Phone/Tablet actual Flutter/API/worker with synthetic picker seam. Require all 11 jobs and 117 PNGs/24 manifests. Do not check off until exact-head CI, artifact verification and scoped review.
 - [ ] F002-08 Server-side actual AI adapter, structured output, quota/timeout/retry/cancel, provenance and stale draft protection. (R02/R03/R05)
 - [ ] F002-09 Topic/audience/count and condense/split/notes suggestion UI; human apply/edit/approve, no auto publication. (R02/R03)
 - [ ] F002-10 Imported text rewrite/extend with comparison and explicit acceptance; invalid/provider failure states. (R05)

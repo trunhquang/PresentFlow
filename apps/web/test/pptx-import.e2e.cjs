@@ -35,7 +35,8 @@ async function run(id,fn){await fn();cases.push({id,status:'PASS'});console.log(
     const check=p.getByRole('checkbox');
     const apply=button('Áp dụng vào bản nháp');
     const open=async()=>{await p.getByTestId('open-pptx-import').click();await review.waitFor();};
-    const upload=async(file)=>{await choose.setInputFiles(file);await button('Tải lên để review').click();await heading('Review 2 slide').waitFor();};
+    const select=async(file)=>{await p.waitForFunction(()=>{const input=document.querySelector('#pptx-file');return input&&!input.disabled;});await choose.setInputFiles(file);};
+    const upload=async(file)=>{await select(file);await button('Tải lên để review').click();await heading('Review 2 slide').waitFor();};
     const cancel=async()=>{p.once('dialog',d=>d.accept());await button('Hủy bản import').click();await choose.waitFor();};
     let d,dp,ip;
     const get=()=>backend('GET',dp);
@@ -88,7 +89,7 @@ async function run(id,fn){await fn();cases.push({id,status:'PASS'});console.log(
       await capture(p,'05-workshop-applied');
     });
     await run('WI-05',async()=>{
-      await open();await choose.setInputFiles({name:'invalid.pptx',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation',buffer:Buffer.from('not pptx')});
+      await open();await select({name:'invalid.pptx',mimeType:'application/vnd.openxmlformats-officedocument.presentationml.presentation',buffer:Buffer.from('not pptx')});
       await button('Tải lên để review').click();await p.getByText('PPTX_INVALID_ZIP',{exact:false}).waitFor();
       assert.equal((await candidate()).candidate,null);assert.deepEqual(await get(),d);
       await capture(p,'06-rejected');

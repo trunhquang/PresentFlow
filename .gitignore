@@ -19,3 +19,5 @@ apps/mobile/apk-evidence/
 
 services/pptx-worker/__pycache__/
 services/pptx-worker/evidence/
+
+apps/web/evidence-pptx/
