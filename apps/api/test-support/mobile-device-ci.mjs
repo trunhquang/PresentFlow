@@ -7,7 +7,7 @@ if(process.env.CI!=='true'||!file||process.env.PF_MOBILE_WORKSHOP!=='true')throw
 const data=await readFile(file);
 const parsed=JSON.parse(data);
 if(parsed.origin!=='http://127.0.0.1:3101'||!parsed.host||!parsed.notesDeck)throw Error('Invalid fixture');
-const stages=new Set(['native-room','browser-ready','native-workshop-moved','workshop-observed','native-joined','education-advanced','native-review','offline-ready','native-draft','online-ready','native-recovered','education-ended','native-ended','browser-finished']);
+const stages=new Set(['native-room','browser-ready','native-workshop-moved','workshop-observed','native-joined','education-advanced','native-review','offline-ready','native-draft','online-ready','native-recovered','education-ended','native-ended','browser-finished','authoring-offline','authoring-offline-ready','authoring-offline-retained','authoring-online-ready','authoring-finished']);
 const values=new Map();
 function reply(res,status,value){
   const bytes=Buffer.from(JSON.stringify(value));

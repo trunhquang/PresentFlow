@@ -71,11 +71,29 @@ attempts = re.findall(r"PF_DEVICE_FIXTURE_ATTEMPT: ([1-4])/4", driver_log)
 assert attempts == [str(i) for i in range(1,len(attempts)+1)] and 1 <= len(attempts) <= 4
 assert "PF_DEVICE_FIXTURE: HTTP 200 from disposable loopback handoff" in driver_log
 print("PF_ADB_TRANSPORT_EVIDENCE_VERIFIED", os.environ["PF_DEVICE_PROFILE"], "fixture_attempts="+str(len(attempts)))
+
+author_cases = re.findall(r"PF_NATIVE_AUTHOR_CASE_PASS (FE-\d\d)", driver_log)
+assert author_cases == [f"FE-{i:02}" for i in range(1,9)]
+assert "PF_NATIVE_AUTHORING_PASS:" in driver_log
+proxy_log = (root / "multi-web.log").read_text(errors="replace")
+for marker in ("PF_NATIVE_AUTHOR_PROXY_OFFLINE","PF_NATIVE_AUTHOR_PROXY_ONLINE","PF_NATIVE_AUTHOR_PROXY_PASS"):
+    assert marker in proxy_log
+author_names = ["01-catalog","02-empty","03-manual","04-preview","05-conflict","06-offline","07-recovered","08-approved","09-clone","10-education"]
+author_files = [inspect_png("author-native-"+n+".png") for n in author_names]
+assert len({f["sha256"] for f in author_files}) == 10
+author = {"status":"PASS","checkout":os.environ["PF_CHECKOUT_SHA"],"profile":os.environ["PF_DEVICE_PROFILE"],
+          "cases":author_cases,"screenshots":author_files,"realBackend":True,"tcpLoss":True,"pinnedRevision":True}
+author_path = root / "native-authoring-acceptance.json"
+author_path.write_text(json.dumps(author,indent=2)+"\n")
+author_sha = hashlib.sha256(author_path.read_bytes()).hexdigest()
+print("PF_NATIVE_AUTHORING_EVIDENCE_VERIFIED: 8 cases, 10 PNGs")
+
 result = {"status": "PASS", "profile": os.environ["PF_DEVICE_PROFILE"],
           "commit": os.environ["PF_CHECKOUT_SHA"], "screenshots": files,
           "resource_diagnostics": diagnostics,
           "adb_transport_manifest_sha256": transport_sha,
           "fixture_attempts": len(attempts),
+          "native_authoring_manifest_sha256": author_sha,
           "backend": "disposable Fastify/PostgreSQL/Socket.IO",
           "device_type": "Android emulator, not physical"}
 (root / "acceptance.json").write_text(json.dumps(result, indent=2) + "\n")

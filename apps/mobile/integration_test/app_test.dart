@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:presentflow_mobile/main.dart' as app;
 import 'package:presentflow_mobile/domain/models.dart';
+import 'package:presentflow_mobile/domain/authoring.dart';
 import 'package:presentflow_mobile/infrastructure/api.dart';
 import 'support/controlled_input.dart';
 
@@ -244,6 +245,202 @@ Future<void> multiClient(WidgetTester t,Map<String,dynamic> data,PresentFlowApi 
   print('PF_MULTI_NATIVE_PASS: workshop UI command, concurrent education review, TCP loss, event gap, draft recovery and terminal');
 }
 
+
+Future<void> nativeAuthoring(WidgetTester t,Map<String,dynamic> data,PresentFlowApi api,Identity host,Map<String,dynamic> education,Map<String,dynamic> workshop)async{
+  final room=workshop['room'] as String;
+  final edu=education['room'] as String;
+  final passed=<String>[];
+  void mark(String id){passed.add(id);print('PF_NATIVE_AUTHOR_CASE_PASS '+id);}
+  Future<void> outline()async{
+    if(key('author-outline-tab').evaluate().isNotEmpty)await tap(t,key('author-outline-tab'),'author outline');
+  }
+  Future<void> edit()async{
+    if(key('author-edit-tab').evaluate().isNotEmpty)await tap(t,key('author-edit-tab'),'author edit');
+  }
+  Future<void> preview()async{
+    if(key('author-preview-tab').evaluate().isNotEmpty)await tap(t,key('author-preview-tab'),'author preview');
+    await seen(t,key('author-preview'),'native preview');
+    await t.ensureVisible(key('author-preview'));await t.pump();
+    final size=t.getSize(key('author-preview'));
+    expect((size.width/size.height-16/9).abs()<.03,true);
+  }
+  Future<int> saved(int prior)async{
+    var version=0;
+    await waitFor(t,(){
+      if(key('author-status').evaluate().length!=1)return false;
+      final text=t.widget<Text>(key('author-status')).data!;
+      final n=RegExp(r'· v(\d+) · Đã lưu$').firstMatch(text);
+      version=int.tryParse(n?.group(1)??'0')??0;
+      return version>prior;
+    },'authoring saved server version',seconds:45);
+    return version;
+  }
+  Future<void> catalog(String r)async{
+    await tap(t,key('room-'+r),'choose author room');
+    await tap(t,key('open-authoring'),'open authoring catalog');
+    await seen(t,key('draft-new-title'),'authoring catalog');
+    await waitFor(t,()=>find.widgetWithText(OutlinedButton,'Tải lại revision').evaluate().isNotEmpty&&
+      actionable(t,find.widgetWithText(OutlinedButton,'Tải lại revision')),'catalog ready');
+  }
+  Future<void> create(String title)async{
+    await enter(t,'draft-new-title',title);
+    await tap(t,key('draft-create'),'create draft');
+    await seen(t,key('author-status'),'editor opened');
+  }
+  Future<void> approve()async{
+    await tap(t,key('author-approve'),'review approval');
+    await tap(t,find.text('Xác nhận duyệt'),'explicit approve');
+    await seen(t,key('author-clone'),'approved readonly');
+  }
+  Future<void> back()async{
+    await tap(t,find.byTooltip('Về danh sách bản nháp'),'back to catalog');
+    await seen(t,key('draft-new-title'),'catalog returned');
+  }
+  Future<void> leaveCatalog()async{
+    await tap(t,find.byType(BackButton),'return room workspace');
+    await seen(t,key('open-authoring'),'workspace returned');
+  }
+  // Existing cross-client suite ends in participant terminal.
+  await tap(t,find.text('Tham gia phiên khác'),'author return');
+  await tap(t,find.text('Tôi là người trình bày'),'author presenter');
+  await login(t,data['host'] as String);
+  await catalog(room);
+  await shot(t,'author-native-01-catalog');
+  await create('Native Product Roadmap');
+  expect(t.widget<OutlinedButton>(key('author-approve')).onPressed,isNull);
+  final first=(await api.draftPage(host,room)).revisions.singleWhere((r)=>r.title=='Native Product Roadmap');
+  expect(first.count,0);
+  final id=first.id;
+  await shot(t,'author-native-02-empty');
+  mark('FE-01');
+
+  await tap(t,key('author-add'),'manual slide');
+  await edit();
+  await enter(t,'author-slide-title','Giới thiệu sản phẩm');
+  await enter(t,'author-slide-body','Roadmap sản phẩm và nhu cầu khách hàng');
+  await enter(t,'author-notes','SYNTHETIC_NATIVE_PRIVATE');
+  var version=await saved(1);
+  var d=await api.draft(host,room,id);
+  expect(d.meta.version,version);
+  expect(d.slides.single.title,'Giới thiệu sản phẩm');
+  expect(d.slides.single.notes,'SYNTHETIC_NATIVE_PRIVATE');
+  final retained=d.slides.first.id;
+  await shot(t,'author-native-03-manual');
+  mark('FE-02');
+
+  await outline();
+  await enter(t,'author-paste','Vấn đề\nThiếu thời gian\n---\nThảo luận\nCâu hỏi khách hàng');
+  await tap(t,key('author-paste-apply'),'paste text slides');
+  await saved(version);d=await api.draft(host,room,id);version=d.meta.version;
+  expect(d.slides.length,3);
+  await outline();await tap(t,key('author-slide-2'),'select third slide');
+  await edit();
+  final dropdown=find.byType(DropdownButtonFormField<String>);
+  await tap(t,dropdown,'choose template');
+  await tap(t,find.text('Quiz placeholder').last,'quiz template');
+  await outline();await tap(t,key('author-up'),'reorder quiz');
+  version=await saved(version);d=await api.draft(host,room,id);
+  expect(d.slides.map((s)=>s.title),['Giới thiệu sản phẩm','Thảo luận','Vấn đề']);
+  expect(d.slides.first.id,retained);expect(d.slides[1].template,'quiz');
+  await preview();
+  expect(find.descendant(of:key('author-preview'),matching:find.textContaining('SYNTHETIC_NATIVE_PRIVATE')),findsNothing);
+  expect(t.takeException(),isNull);
+  await shot(t,'author-native-04-preview');
+  mark('FE-03');
+
+  // Actual competing request with the same owner and stale native snapshot.
+  final rows=d.slides.toList();
+  rows[1]=rows[1].edit(body:'Server competing edit');
+  final remote=await api.saveDraft(host,DraftEdit.open(d).edit(slides:rows));
+  await edit();await enter(t,'author-slide-body','Native local conflict');
+  await seen(t,key('author-check'),'stale save paused');
+  expect(t.widget<OutlinedButton>(key('author-approve')).onPressed,isNull);
+  await tap(t,key('author-check'),'fetch authoritative version');
+  await seen(t,find.text('So sánh phiên bản'),'compare versions');
+  expect(find.text('Native local conflict'),findsOneWidget);
+  expect(find.text('Server competing edit'),findsOneWidget);
+  await shot(t,'author-native-05-conflict');
+  await tap(t,key('author-keep-local'),'explicit rebase');
+  await tap(t,find.widgetWithText(FilledButton,'Giữ nội dung local'),'confirm local');
+  expect((await api.draft(host,room,id)).meta.version,remote.meta.version);
+  await tap(t,key('author-save'),'manual save after rebase');
+  version=await saved(remote.meta.version);
+  d=await api.draft(host,room,id);expect(d.slides[1].body,'Native local conflict');
+  mark('FE-04');
+
+  // The existing real TCP proxy refuses Android connections; no network mock.
+  await publish('authoring-offline');await awaitStage(t,'authoring-offline-ready');
+  await edit();await enter(t,'author-slide-body','Native offline draft');
+  await seen(t,key('author-check'),'actual offline save paused');
+  expect(t.widget<TextField>(key('author-slide-body')).controller!.text,'Native offline draft');
+  await shot(t,'author-native-06-offline');
+  await publish('authoring-offline-retained');await awaitStage(t,'authoring-online-ready');
+  expect((await api.draft(host,room,id)).meta.version,version);
+  await tap(t,key('author-check'),'check after reconnect');
+  await seen(t,find.textContaining('Cần lưu thủ công'),'manual retry required');
+  await tap(t,key('author-save'),'explicit offline retry');
+  version=await saved(version);d=await api.draft(host,room,id);
+  expect(d.slides[1].body,'Native offline draft');
+  await shot(t,'author-native-07-recovered');
+  mark('FE-05');
+
+  final before=await api.workspace(host);
+  await approve();d=await api.draft(host,room,id);
+  expect(d.meta.approved,true);expect((await api.workspace(host)).sessions.map((s)=>s.id),(before.sessions.map((s)=>s.id)));
+  await edit();
+  expect(t.widget<TextField>(key('author-slide-title')).enabled,false);
+  await shot(t,'author-native-08-approved');
+  final live=await api.start(host,room,id);
+  final pinned=await api.snapshot(host,live.snapshot.sessionId);
+  await tap(t,key('author-clone'),'clone immutable approved revision');
+  await seen(t,key('author-approve'),'cloned draft');
+  final cloned=(await api.draftPage(host,room)).revisions.singleWhere((r)=>r.source==id);
+  expect(cloned.version,1);expect(cloned.approved,false);
+  final cd=await api.draft(host,room,cloned.id);
+  expect(cd.slides.every((s)=>!d.slides.any((x)=>x.id==s.id)),true);
+  await enter(t,'author-deck-title','Native Roadmap revised');
+  await saved(1);
+  await shot(t,'author-native-09-clone');
+  await approve();
+  final after=await api.snapshot(host,live.snapshot.sessionId);
+  expect(after.seq,pinned.seq);expect(after.current!.id,pinned.current!.id);expect(after.current!.body,pinned.current!.body);
+  expect((await api.draft(host,room,id)).meta.approved,true);
+  expect((await api.draft(host,room,id)).meta.title,d.meta.title);
+  await api.end(host,live.snapshot.sessionId,HostCommand.end(after.seq));
+  mark('FE-06');
+
+  await back();
+  await create('Remove native draft');
+  final removed=(await api.draftPage(host,room)).revisions.singleWhere((r)=>r.title=='Remove native draft');
+  await outline();await tap(t,key('author-delete'),'versioned delete draft');
+  await tap(t,find.text('Xác nhận xóa'),'confirm draft deletion');
+  await seen(t,key('draft-new-title'),'catalog after deletion');
+  await expectLater(api.draft(host,room,removed.id),throwsA(isA<ApiFailure>().having((e)=>e.status,'status',404)));
+  await leaveCatalog();
+  await catalog(edu);await create('TicketBox — Native Authoring');
+  await outline();await enter(t,'author-paste','TicketBox\nGiữ ghế an toàn\n---\nTransaction\nXác nhận đặt chỗ');
+  await tap(t,key('author-paste-apply'),'education paste');
+  await saved(1);
+  final ed=(await api.draftPage(host,edu)).revisions.singleWhere((r)=>r.title=='TicketBox — Native Authoring');
+  expect(ed.count,2);
+  await preview();await shot(t,'author-native-10-education');
+  mark('FE-07');
+
+  final foreign=await api.authenticateTeacher(data['foreign'] as String);
+  try{
+    await expectLater(api.draft(foreign,room,id),throwsA(isA<ApiFailure>().having((e)=>e.status,'status',404)));
+  }finally{foreign.clear();}
+  await back();await leaveCatalog();
+  await tap(t,find.byTooltip('Đăng xuất'),'author logout');
+  await seen(t,key('access-token'),'entry after authoring logout');
+  expect(key('author-status'),findsNothing);expect(find.textContaining('SYNTHETIC_NATIVE_PRIVATE'),findsNothing);
+  expect(t.takeException(),isNull);
+  mark('FE-08');
+  expect(passed,List.generate(8,(i)=>'FE-0'+(i+1).toString()));
+  await publish('authoring-finished');
+  print('PF_NATIVE_AUTHORING_PASS: 8 cases, 10 screenshots, real backend, TCP loss, pinned revision');
+}
+
 void main(){
   // Dart top-level variables are lazy: initialize eagerly BEFORE testWidgets
   // can install the default widget binding and its HTTP mock.
@@ -391,6 +588,7 @@ void main(){
       expect(t.takeException(),isNull);
       if(const bool.fromEnvironment('PF_MULTI_CLIENT'))await multiClient(t,data,api,host,deck,workshop);
       print('PF_DEVICE_PASS: education and product workshop real native UI, auth, release, realtime, notes, materials, terminal');
+      if(const bool.fromEnvironment('PF_NATIVE_AUTHORING_ENABLED'))await nativeAuthoring(t,data,api,host,deck,workshop);
     }catch(_){
       if(surfaceReady){
         try{await shot(t,'diagnostic-failure-state');}catch(_){print('PF_DEVICE_DIAGNOSTIC: failure screenshot unavailable');}
@@ -402,5 +600,5 @@ void main(){
       await t.pumpWidget(const SizedBox.shrink());await t.pump();
       binding.testTextInput.unregister();
     }
-  },timeout:const Timeout(Duration(minutes:12)));
+  },timeout:const Timeout(Duration(minutes:16)));
 }

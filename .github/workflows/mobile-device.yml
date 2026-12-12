@@ -257,6 +257,8 @@ jobs:
       TEST_DATABASE_URL: postgresql://presentflow_ci:ephemeral_ci_only@127.0.0.1:5432/presentflow_test
       PF_MOBILE_WORKSHOP: 'true'
       PF_MULTI_CLIENT: 'true'
+      PF_AUTHORING_CI: 'true'
+      PF_NATIVE_AUTHORING_CI: 'true'
       PF_API_ORIGIN: http://127.0.0.1:3101
       PF_SOCKET_ORIGIN: http://127.0.0.1:3101
       NEXT_TELEMETRY_DISABLED: '1'
@@ -444,7 +446,7 @@ jobs:
           done
           test -s "$GUARD_READY"
           cd apps/mobile
-          timeout -k 15s 20m flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d emulator-5554 --dart-define=PF_MULTI_CLIENT=true --dart-define=PF_API_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_SOCKET_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_ALLOW_DEV_HTTP=true --dart-define=PF_NATIVE_TEST_ORIGIN=http://127.0.0.1:3102 2>&1 | sed -uE 's/pfg1_[A-Za-z0-9_-]+/[REDACTED]/g; s/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[REDACTED]/g' | tee "$PF_ANDROID_EVIDENCE/flutter-drive.log"
+          timeout -k 15s 20m flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart -d emulator-5554 --dart-define=PF_MULTI_CLIENT=true --dart-define=PF_NATIVE_AUTHORING_ENABLED=true --dart-define=PF_API_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_SOCKET_ORIGIN=http://127.0.0.1:3101 --dart-define=PF_ALLOW_DEV_HTTP=true --dart-define=PF_NATIVE_TEST_ORIGIN=http://127.0.0.1:3102 2>&1 | sed -uE 's/pfg1_[A-Za-z0-9_-]+/[REDACTED]/g; s/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/[REDACTED]/g' | tee "$PF_ANDROID_EVIDENCE/flutter-drive.log"
           grep -Fq 'PF_DEVICE_FIXTURE: HTTP 200 from disposable loopback handoff' "$PF_ANDROID_EVIDENCE/flutter-drive.log"
           wait "$COORD_PID"
           touch "$GUARD_STOP"
@@ -454,6 +456,8 @@ jobs:
           grep -Fq 'PF_ADB_WATCH_PASS:' "$PF_ANDROID_EVIDENCE/adb-transport.log"
           grep -Fq 'PF_MULTI_NATIVE_PASS:' "$PF_ANDROID_EVIDENCE/flutter-drive.log"
           grep -Fq 'PF_MULTI_WEB_PASS:' "$PF_ANDROID_EVIDENCE/multi-web.log"
+          grep -Fq 'PF_NATIVE_AUTHORING_PASS:' "$PF_ANDROID_EVIDENCE/flutter-drive.log"
+          grep -Fq 'PF_NATIVE_AUTHOR_PROXY_PASS' "$PF_ANDROID_EVIDENCE/multi-web.log"
           printf '%s\n' 'flutter drive exited 0' > "$PF_ANDROID_EVIDENCE/integration.ok"
       - name: Collect filtered native device logs
         if: always()
