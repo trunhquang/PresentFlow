@@ -49,20 +49,30 @@ jobs:
       - run: npm ci --no-fund
       - run: npm run lint
       - run: npm run typecheck
-      - name: Real PostgreSQL tests and transaction acceptance
+      - name: Real PostgreSQL tests, transaction and security acceptance
         env:
           PF_TRANSACTION_EVIDENCE_DIR: ${{ runner.temp }}/pf-transaction-evidence
           PF_TRANSACTION_CHECKOUT: ${{ github.sha }}
+          PF_SECURITY_EVIDENCE_DIR: ${{ runner.temp }}/pf-security-evidence
+          PF_SECURITY_CHECKOUT: ${{ github.sha }}
         run: |
           set -euo pipefail
           test -n "$TEST_DATABASE_URL"
           npm test
           test -s "$PF_TRANSACTION_EVIDENCE_DIR/transaction-acceptance.json"
           node --input-type=module -e 'import fs from "node:fs"; import assert from "node:assert/strict"; const x=JSON.parse(fs.readFileSync(process.env.PF_TRANSACTION_EVIDENCE_DIR+"/transaction-acceptance.json","utf8")); assert.equal(x.status,"PASS"); assert.equal(x.checkout,process.env.PF_TRANSACTION_CHECKOUT); assert.equal(x.caseCount,9); assert.equal(x.lockQueues.length,6); console.log("PF_TRANSACTION_EVIDENCE_VERIFIED");'
+          test -s "$PF_SECURITY_EVIDENCE_DIR/security-acceptance.json"
+          node --input-type=module -e 'import fs from "node:fs"; import assert from "node:assert/strict"; const x=JSON.parse(fs.readFileSync(process.env.PF_SECURITY_EVIDENCE_DIR+"/security-acceptance.json","utf8")); assert.equal(x.status,"PASS"); assert.equal(x.checkout,process.env.PF_SECURITY_CHECKOUT); assert.equal(x.caseCount,12); assert.deepEqual(x.cases.map(c=>[c.id,c.status]),Array.from({length:12},(_,i)=>["SEC-"+String(i+1).padStart(2,"0"),"PASS"])); assert.equal(x.unauthorizedAssetStoreReads,0); assert.ok(x.counts.httpDenied>0&&x.counts.assetDenialsBeforeRead>0&&x.counts.socketDenied>0); console.log("PF_SECURITY_EVIDENCE_VERIFIED");'
       - uses: actions/upload-artifact@v4
         with:
           name: f001-16-transaction-acceptance
           path: ${{ runner.temp }}/pf-transaction-evidence/transaction-acceptance.json
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: f001-17-security-acceptance
+          path: ${{ runner.temp }}/pf-security-evidence/security-acceptance.json
           if-no-files-found: error
           retention-days: 14
       - run: npm audit --audit-level=high
