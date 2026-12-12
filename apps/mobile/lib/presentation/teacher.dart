@@ -5,6 +5,7 @@ import '../domain/models.dart';
 import '../infrastructure/api.dart';
 import '../application/host.dart';
 import 'common.dart';
+import 'authoring.dart';
 
 class _Invite {
   final String code;final DateTime expiresAt;
@@ -12,7 +13,8 @@ class _Invite {
 }
 class TeacherHome extends StatefulWidget{
   final PresentFlowApi api;final Identity identity;final VoidCallback logout;
-  const TeacherHome({super.key,required this.api,required this.identity,required this.logout});
+  final bool enableAuthoring;
+  const TeacherHome({super.key,required this.api,required this.identity,required this.logout,this.enableAuthoring=false});
   @override State<TeacherHome> createState()=>_TeacherHomeState();
 }
 class _TeacherHomeState extends State<TeacherHome> with WidgetsBindingObserver{
@@ -84,6 +86,13 @@ class _TeacherHomeState extends State<TeacherHome> with WidgetsBindingObserver{
       await _reload();
     }
   }
+  Future<void> _author(Room room)async{
+    if(_presenting||_busy||_loading)return;
+    _presenting=true;
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>AuthoringCatalog(api:widget.api,identity:widget.identity,room:room)));
+    _presenting=false;
+    if(mounted){if(!widget.identity.usable){widget.logout();return;}await _reload(prefer:room.id);}
+  }
   @override Widget build(BuildContext context){
     final w=_data,room=_room;
     final revisions=w?.revisions.where((r)=>r.roomId==room).toList()??<Revision>[];
@@ -111,6 +120,7 @@ class _TeacherHomeState extends State<TeacherHome> with WidgetsBindingObserver{
               key:ValueKey('room-${r.id}'),style:r.id==room?OutlinedButton.styleFrom(backgroundColor:const Color(0xFFE9EFFF)):null,
               onPressed:enabled?()=>setState((){_room=r.id;_revision=null;}):null,child:Text(r.name))]),
           if(room!=null)Panel(children:[heading('Bài trình chiếu đã duyệt'),
+            if(widget.enableAuthoring)FilledButton(key:const ValueKey('open-authoring'),onPressed:enabled?()=>_author(w.rooms.firstWhere((r)=>r.id==room)):null,child:const Text('Soạn slide')),
             if(revisions.isEmpty)muted('Chưa có bản bài trình chiếu đã duyệt. Tạo/import và phê duyệt thuộc Feature 002.'),
             for(final r in revisions)OutlinedButton(key:ValueKey('revision-${r.id}'),
               style:_revision==r.id?OutlinedButton.styleFrom(backgroundColor:const Color(0xFFE9EFFF)):null,

@@ -215,6 +215,19 @@ async function main(){
     mark('MC-09');
     fs.writeFileSync(path.join(evidence,'multi-web-result.json'),JSON.stringify({status:'PASS',checkout:process.env.PF_CHECKOUT_SHA,profile:process.env.PF_DEVICE_PROFILE,cases:steps,rooms:2,webParticipantContexts:4,webPresenterContexts:1,nativeClient:1,nativeInterruptedSockets:cut,nativeNewTcpConnections:accepted-nativeAccepted,webReconnected:true,missedSequences:{education:[2,3,4],workshop:[2,3]},offlineDraftVersion:2},null,2)+'\n');
     await publish('browser-finished');console.log('PF_MULTI_WEB_PASS: actual concurrent rooms, isolation, event gap, reconnect, late join and terminal');
+    if(process.env.PF_NATIVE_AUTHORING_CI==='true'){
+      await wait('authoring-offline',240);
+      enabled=false;for(const s of [...sockets])s.destroy();
+      // Keep host API and handoff alive; Android proxy alone rejects requests.
+      assert.equal((await fetch(fixture.origin+'/readyz')).status,200);
+      console.log('PF_NATIVE_AUTHOR_PROXY_OFFLINE');
+      await publish('authoring-offline-ready');
+      await wait('authoring-offline-retained',90);
+      restore();console.log('PF_NATIVE_AUTHOR_PROXY_ONLINE');
+      await publish('authoring-online-ready');
+      await wait('authoring-finished',240);
+      console.log('PF_NATIVE_AUTHOR_PROXY_PASS');
+    }
   }finally{
     restore();for(const s of [...sockets])s.destroy();
     await new Promise(resolve=>proxy.close(resolve));try{if(browser)await browser.close();}finally{await pool.end();}

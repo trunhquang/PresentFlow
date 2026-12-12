@@ -1,6 +1,6 @@
 # Feature 002 — AI slide authoring (draft scope for review)
 
-Status: approved F002-01 design; P0, F002-02 schema/contract accepted and merged; F002-03 owner-only HTTP accepted and merged; F002-04 Web text editor submitted, pending CI. PRD v3 ownership R01, R02, R03, R04, R05, R08. Depends on Feature 001's [verified acceptance baseline](../../docs/implementation/F001-19-final-acceptance.md) and final review/merge, design approval, provider choice and secure import contract. Keep all original P0, Web + native Flutter first class. Education TicketBox and Product Workshop examples are mandatory scenarios, not product boundaries.
+Status: approved F002-01 design; P0, F002-02 schema/contract accepted and merged; F002-03 owner-only HTTP accepted and merged; F002-04 Web text editor accepted and merged; F002-05 native Flutter editor submitted, pending CI. PRD v3 ownership R01, R02, R03, R04, R05, R08. Depends on Feature 001's [verified acceptance baseline](../../docs/implementation/F001-19-final-acceptance.md) and final review/merge, design approval, provider choice and secure import contract. Keep all original P0, Web + native Flutter first class. Education TicketBox and Product Workshop examples are mandatory scenarios, not product boundaries.
 
 ## Goal and user stories
 
@@ -38,3 +38,5 @@ F002-01 closed in PR21 bc918c5 after 6/6 user review, Prototype 2/2, Foundation 
 F002-02 accepted/merged PR22 0d39d3b after exact-head 10/10 CI; [F002-03 HTTP design/implementation](draft-api.md). Full R01/R08 and T01/T14 remain unaccepted until client and later integration gates.
 
 F002-03 merged 37d1b9f after exact-head 10/10; see [API closure](draft-api.md). F002-04 implements S04/S05 Web manual/paste/preview with version reconciliation and explicit approval; [editor](web-slide-editor.md). R01/R08 client-specific evidence pending. AI and import remain P0, not simulated or accepted.
+
+F002-04 merged 774809c after WE-01–10 and 13 actual Web screenshots review. [F002-05 native editor scope](native-slide-editor.md). No actual AI/PPTX; keep all P0.

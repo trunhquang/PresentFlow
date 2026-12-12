@@ -20,3 +20,5 @@ F002-01 design/initial limits approved, PR21 merged bc918c5. Phase B begins with
 F002-02 schema accepted PR22. F002-03 implements private opt-in authoring HTTP with full transaction CAS, owner locks, explicit approval and clone; [HTTP acceptance](draft-api.md). Authoring flag defaults false until trusted deployment and client integration. No new migration; preserve 001–006 checksums. Next F002-04 only after exact-head acceptance and merge.
 
 F002-03 accepted in API scope, merged 37d1b9f. F002-04 implementation and WE-01–10 submitted after approved S04/S05 design. [Web editor contract](web-slide-editor.md). Client/bridge flags default off, real browser evidence required. F002-05 starts only after Web acceptance; all existing regression gates retained.
+
+F002-04 accepted and merged PR24 774809c, 10/10 CI. F002-05 native UI, strict DTO/CAS reconciliation, real Phone/Tablet backend E2E and separate real Android editor IME gate submitted. [Native editor acceptance](native-slide-editor.md). No new migrations/dependencies. F002-06 after F002-05 review/merge; iOS/physical device and accessibility gates remain.

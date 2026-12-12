@@ -60,3 +60,5 @@ Product scope update 2026-12-11: the historical 18-screen education prototype is
 See [F002-01 clarification and acceptance states](../specs/002-ai-slide-authoring/clarification.md), [Flutter native wireflow](../specs/002-ai-slide-authoring/flutter-wireflow.md) and [responsive browser authoring prototype](../prototype/web/authoring/index.html). This prototype is explicitly mock-only; native authoring implementation and screenshot acceptance remain F002-05/09/11.
 
 F002-01 design approved in PR21. S04/S05 Web manual/paste and editor implemented in F002-04 (pending CI); [Web authoring contract](../specs/002-ai-slide-authoring/web-slide-editor.md). AI/PPTX are clearly unavailable in this increment; native authoring remains F002-05. Keep original design references and full P0 gates.
+
+S04/S05 Web accepted PR24. Native S04/S05 manual/paste implemented per approved Flutter wireflow, pending F002-05 CI: compact outline/edit/preview, wide two-pane, keyboard-safe sticky save, conflict compare and explicit approve/clone. [Native acceptance](../specs/002-ai-slide-authoring/native-slide-editor.md). AI/PPTX unavailable in this increment; no full feature acceptance.

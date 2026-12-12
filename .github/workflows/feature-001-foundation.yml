@@ -171,7 +171,14 @@ jobs:
           flutter analyze
           export PF_WIDGET_EVIDENCE="$GITHUB_WORKSPACE/apps/mobile/evidence-widgets"
           export PF_WIDGET_FONT="$(fc-match -f '%{file}' sans)"
-          flutter test --exclude-tags native-live
+          export PF_AUTHOR_SCALE_EVIDENCE="$GITHUB_WORKSPACE/apps/mobile/evidence-authoring-scale"
+          mkdir -p "$PF_AUTHOR_SCALE_EVIDENCE"
+          set -o pipefail
+          flutter test --exclude-tags native-live --reporter expanded 2>&1 | tee "$PF_AUTHOR_SCALE_EVIDENCE/widget-tests.log"
+          python3 tool/ci/verify-authoring-scale.py "$PF_AUTHOR_SCALE_EVIDENCE" "$GITHUB_SHA"
+      - name: Reproduce FIX-40 on immutable pre-fix source
+        if: ${{ always() && !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.number == 25 }}
+        run: bash apps/mobile/tool/ci/reproduce-authoring-overflow.sh "$GITHUB_WORKSPACE/apps/mobile/evidence-authoring-scale/baseline"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -201,6 +208,13 @@ jobs:
         with:
           name: mobile-widget-screenshots
           path: apps/mobile/evidence-widgets/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f002-05-authoring-scale-evidence
+          path: apps/mobile/evidence-authoring-scale/
+          if-no-files-found: error
+          retention-days: 14
 
   web-presenter-e2e:
     runs-on: ubuntu-24.04

@@ -1,6 +1,6 @@
 # PresentFlow
 
-AI-assisted interactive presentation platform for individuals, teams and organizations. Education is one use case, alongside meetings, conferences, training, workshops and product demos. **Feature 001 live presentation scope accepted and merged (19/19 tasks); Feature 002 design, schema and owner-only draft API accepted/merged; Web Slide Editor submitted for CI acceptance. Web and native Flutter share a real backend. No production deployment or full MVP acceptance claim.**
+AI-assisted interactive presentation platform for individuals, teams and organizations. Education is one use case, alongside meetings, conferences, training, workshops and product demos. **Feature 001 live presentation scope accepted and merged (19/19 tasks); Feature 002 design, schema, owner-only draft API and Web Slide Editor accepted/merged; native Flutter Slide Editor submitted for CI acceptance. Web and native Flutter share a real backend. No production deployment or full MVP acceptance claim.**
 
 ## Start here
 - [Product Vision and Role Vocabulary](docs/PRODUCT-VISION.md)
@@ -26,3 +26,6 @@ Use only in a configured trusted development/test environment: apply existing mi
 
 ### Web Slide Editor (F002-04)
 For trusted development/test, additionally set `PF_WEB_AUTHORING_ENABLED=true` on the Next.js server (default false) with the existing API flags. In a permitted room, open **Soạn slide**. Manual/paste, preview, versioned autosave, conflict review, clone and approval use real API. [Web editor contract and evidence gate](specs/002-ai-slide-authoring/web-slide-editor.md). No real AI/PPTX or native authoring yet; not public deployment-ready.
+
+### Native Flutter Slide Editor (F002-05)
+Trusted dev/test build only: enable upstream room/session and authoring API flags and build Flutter with `--dart-define=PF_NATIVE_AUTHORING_ENABLED=true`, alongside the existing trusted `PF_API_ORIGIN`/`PF_SOCKET_ORIGIN` setup. Flag defaults false, including the standalone APK built without it. From an owned room tap **Soạn slide**. Compact outline/edit/preview tabs, wide two-pane layout, sticky save, manual/paste, versioned saves and review/clone use real API. [Native contract and acceptance](specs/002-ai-slide-authoring/native-slide-editor.md). Pending Android CI and visual review; no AI/PPTX, public deployment or physical/iOS acceptance.
