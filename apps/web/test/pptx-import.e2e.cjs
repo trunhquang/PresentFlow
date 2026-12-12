@@ -41,6 +41,10 @@ async function run(id,fn){await fn();cases.push({id,status:'PASS'});console.log(
     let d,dp,ip;
     const get=()=>backend('GET',dp);
     const candidate=()=>backend('GET',ip);
+    const clientUpload=(who,file)=>ctx.request.post(origin+'/api/pf'+ip,{
+      headers:{Authorization:'Bearer '+who,'Content-Type':'application/vnd.openxmlformats-officedocument.presentationml.presentation','X-PF-Draft-Version':String(d.draftVersion)},
+      data:fs.readFileSync(file),timeout:65000
+    });
     await run('WI-01',async()=>{
       await p.goto(origin);await p.getByLabel('Access token').fill(owner);
       await button('Kết nối người trình bày').click();await button('Lớp SE01').click();await button('Soạn slide').click();
@@ -65,7 +69,20 @@ async function run(id,fn){await fn();cases.push({id,status:'PASS'});console.log(
       await capture(p,'02-applied');
     });
     await run('WI-03',async()=>{
-      await open();await upload(process.env.PF_PPTX_CI_WORKSHOP);
+      await open();await select(process.env.PF_PPTX_CI_FIXTURE);
+      assert.equal(await button('Tải lên để review').isEnabled(),true);
+      // A second client stages a different file before this browser uploads.
+      assert.equal((await clientUpload(owner,process.env.PF_PPTX_CI_WORKSHOP)).status(),201);
+      await button('Kiểm tra bản import trên máy chủ').click();
+      await p.getByTestId('pptx-preview').getByText('Product Workshop',{exact:true}).waitFor();
+      await p.getByRole('radio',{name:'Thay toàn bộ slide hiện tại'}).check();
+      await check.check();await cancel();
+      assert.equal(await choose.evaluate(input=>input.files.length),0);
+      assert.equal(await button('Tải lên để review').isDisabled(),true);
+      assert.deepEqual(await get(),d);
+      await upload(process.env.PF_PPTX_CI_WORKSHOP);
+      assert.equal(await p.getByRole('radio',{name:'Thêm vào cuối draft'}).isChecked(),true);
+      assert.equal(await check.isChecked(),false);assert.equal(await apply.isDisabled(),true);
       const changed=await backend('PUT',dp,{title:'Concurrent import edit',expectedDraftVersion:d.draftVersion,slides:d.slides.map(({ordinal,...s})=>s)});
       await button('Kiểm tra bản import trên máy chủ').click();
       await p.getByText('Bản import không còn khớp phiên bản.',{exact:false}).waitFor();
@@ -100,7 +117,7 @@ async function run(id,fn){await fn();cases.push({id,status:'PASS'});console.log(
         const r=await ctx.request.fetch(origin+'/api/pf'+ip+suffix,{method,headers:{Authorization:'Bearer '+fixture.foreign,...(body?{'Content-Type':'application/json'}:{})},data:body});
         assert.equal(r.status(),404);assert.equal(r.headers()['cache-control'],'no-store');
       }
-      const raw=await ctx.request.post(origin+'/api/pf'+ip,{headers:{Authorization:'Bearer '+fixture.foreign,'Content-Type':'application/vnd.openxmlformats-officedocument.presentationml.presentation','X-PF-Draft-Version':String(d.draftVersion)},data:fs.readFileSync(process.env.PF_PPTX_CI_FIXTURE)});
+      const raw=await clientUpload(fixture.foreign,process.env.PF_PPTX_CI_FIXTURE);
       assert.equal(raw.status(),404);
       await button('Đăng xuất').click();await p.getByLabel('Access token').waitFor();
       assert.equal(await p.evaluate(()=>localStorage.length+sessionStorage.length),0);

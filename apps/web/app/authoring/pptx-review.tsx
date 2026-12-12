@@ -9,6 +9,14 @@ export function ImportReview({token,initial,onClose,onApplied,onDenied}:{token:s
   const [mode,setMode]=useState<'append'|'replace'>('append'),[confirm,setConfirm]=useState(false);
   const [selected,setSelected]=useState(0);
   const alive=useRef(true),lock=useRef(false),input=useRef<HTMLInputElement>(null);
+  function clearSelection(){
+    setFile(null);
+    if(input.current)input.current.value='';
+  }
+  function review(next:Candidate|null){
+    if(next?.importId!==candidate?.importId)setMode('append');
+    setCandidate(next);setSelected(0);setConfirm(false);setReady(true);
+  }
   function fail(e:unknown){
     if(!alive.current)return;
     setReady(false);setConfirm(false);setError(importMessage(e));
@@ -17,10 +25,12 @@ export function ImportReview({token,initial,onClose,onApplied,onDenied}:{token:s
   async function refresh(){
     if(lock.current)return;
     lock.current=true;setBusy(true);setReady(false);setError('');setConfirm(false);
+    // Another client may have staged an import while this file was selected.
+    clearSelection();
     try{
       const d=await getDraft(token,initial.roomId,initial.revisionId);
       const c=await getImport(token,d);
-      if(alive.current){setBase(d);setCandidate(c);setSelected(0);setReady(true);}
+      if(alive.current){setBase(d);review(c);}
     }catch(e){fail(e);}
     finally{lock.current=false;if(alive.current)setBusy(false);}
   }
@@ -35,15 +45,15 @@ export function ImportReview({token,initial,onClose,onApplied,onDenied}:{token:s
   async function upload(){
     if(lock.current||!ready||candidate||!file||base.approvedAt)return;
     lock.current=true;setBusy(true);setReady(false);setError('');
-    try{const c=await uploadImport(token,base,file);if(alive.current){setCandidate(c);setSelected(0);setReady(true);}}
+    try{const c=await uploadImport(token,base,file);if(alive.current)review(c);}
     catch(e){fail(e);}
-    finally{lock.current=false;if(alive.current){setBusy(false);setFile(null);if(input.current)input.current.value='';}}
+    finally{lock.current=false;if(alive.current){setBusy(false);clearSelection();}}
   }
   async function cancel(){
     if(lock.current||!candidate)return;
     if(!window.confirm('Hủy bản import đang chờ? Draft hiện tại không thay đổi.'))return;
     lock.current=true;setBusy(true);setReady(false);setConfirm(false);setError('');
-    try{await cancelImport(token,base,candidate);if(alive.current){setCandidate(null);setReady(true);}}
+    try{await cancelImport(token,base,candidate);if(alive.current)review(null);}
     catch(e){if(e instanceof ApiError&&e.status===404){setCandidate(null);setError('Candidate đã hết hạn hoặc không còn khả dụng. Kiểm tra máy chủ.');}else fail(e);}
     finally{lock.current=false;if(alive.current)setBusy(false);}
   }
