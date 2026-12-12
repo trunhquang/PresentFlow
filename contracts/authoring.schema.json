@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:presentflow:authoring:v1",
   "title": "PresentFlow F002-02 owner-only authoring contracts",
-  "description": "Contract only; no authoring endpoints registered. Runtime validation enforces scalar validity, unique canonical slide IDs, ordering and version/ownership constraints; JSON Schema is not authorization.",
+  "description": "Private owner-only authoring contracts. F002-03 opt-in HTTP routes; cross-field, ownership, transaction and asset constraints are enforced by the server.",
   "$defs": {
     "id": {
       "type": "string",
@@ -239,11 +239,103 @@
             "VERSION_EXHAUSTED",
             "INVALID_TRANSITION",
             "CLONE_UNSUPPORTED_ASSETS",
-            "SERVICE_UNAVAILABLE"
+            "SERVICE_UNAVAILABLE",
+            "PAYLOAD_TOO_LARGE",
+            "UNSUPPORTED_MEDIA_TYPE",
+            "DRAFT_UNSUPPORTED_ASSETS",
+            "AUTH_UNAVAILABLE"
           ]
         },
         "message": {
           "type": "string"
+        }
+      }
+    },
+    "draftSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revisionId",
+        "deckId",
+        "roomId",
+        "revision",
+        "draftVersion",
+        "title",
+        "sourceRevisionId",
+        "approvedAt",
+        "slideCount"
+      ],
+      "properties": {
+        "revisionId": {
+          "$ref": "#/$defs/id"
+        },
+        "deckId": {
+          "$ref": "#/$defs/id"
+        },
+        "roomId": {
+          "$ref": "#/$defs/id"
+        },
+        "revision": {
+          "$ref": "#/$defs/version"
+        },
+        "draftVersion": {
+          "$ref": "#/$defs/version"
+        },
+        "title": {
+          "$ref": "#/$defs/title"
+        },
+        "sourceRevisionId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "approvedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "slideCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60
+        }
+      }
+    },
+    "draftPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revisions",
+        "nextCursor"
+      ],
+      "properties": {
+        "revisions": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/draftSummary"
+          }
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     }

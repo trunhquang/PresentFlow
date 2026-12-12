@@ -33,6 +33,6 @@ test('shared authoring schema records the same version, size, enum and strict ke
   const d=schema.$defs;
   assert.equal(d.version.maximum,DRAFT_LIMITS.version);assert.equal(d.title.maxLength,DRAFT_LIMITS.title);assert.equal(d.body.maxLength,DRAFT_LIMITS.body);assert.equal(DRAFT_LIMITS.body,DRAFT_LIMITS.notes);
   assert.deepEqual(d.template.enum,SLIDE_TEMPLATES);assert.equal(d.saveDraft.properties.slides.maxItems,DRAFT_LIMITS.slides);
-  for(const k of ['createDeck','expectedVersion','editableSlide','saveDraft','draftSlide','draftView','error'])assert.equal(d[k].additionalProperties,false);
+  for(const k of ['createDeck','expectedVersion','editableSlide','saveDraft','draftSlide','draftView','draftSummary','draftPage','error'])assert.equal(d[k].additionalProperties,false);
   assert.deepEqual(d.editableSlide.required,Object.keys(slide()));assert.deepEqual(d.saveDraft.required,['title','expectedDraftVersion','slides']);
 });

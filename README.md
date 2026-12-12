@@ -1,6 +1,6 @@
 # PresentFlow
 
-AI-assisted interactive presentation platform for individuals, teams and organizations. Education is one use case, alongside meetings, conferences, training, workshops and product demos. **Feature 001 live presentation scope accepted and merged (19/19 tasks); Feature 002 design approved; authoring schema and contract in implementation. Web and native Flutter share a real backend. No production deployment or full MVP acceptance claim.**
+AI-assisted interactive presentation platform for individuals, teams and organizations. Education is one use case, alongside meetings, conferences, training, workshops and product demos. **Feature 001 live presentation scope accepted and merged (19/19 tasks); Feature 002 design and schema accepted/merged; opt-in draft authoring API submitted for CI acceptance. Web and native Flutter share a real backend. No production deployment or full MVP acceptance claim.**
 
 ## Start here
 - [Product Vision and Role Vocabulary](docs/PRODUCT-VISION.md)
@@ -20,3 +20,6 @@ AI-assisted interactive presentation platform for individuals, teams and organiz
 - [Web mockups (SVG)](prototype/mockups/web-atlas.svg) · [Flutter mockups (SVG)](prototype/mockups/flutter-atlas.svg)
 
 MVP covers AI drafting and approval, three screens, server-gated slides, independent review workspace, quiz and feedback. Public repository: never commit secrets or private participant information.
+
+### Authoring API (F002-03)
+Use only in a configured trusted development/test environment: apply existing migrations through 006, enable `ENABLE_ROOM_SESSION_API=true` and `ENABLE_AUTHORING_API=true`, with verified OIDC, presenter entitlement and owner-scoped rooms. [API and acceptance contract](specs/002-ai-slide-authoring/draft-api.md). Authoring disabled by default; do not enable public deployment without gateway limits/security review. No real authoring UI, AI or PPTX integration accepted yet.

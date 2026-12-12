@@ -1,4 +1,4 @@
-// R01/R08 shared authoring boundary. No routes or database writes in F002-02.
+// R01/R08 shared authoring boundary. Used by opt-in F002-03 HTTP services.
 import {uuidPattern} from '../auth/credentials.js';
 import {AuthError} from '../auth/errors.js';
 

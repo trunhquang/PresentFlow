@@ -1,6 +1,6 @@
 # Feature 002 — AI slide authoring (draft scope for review)
 
-Status: approved F002-01 design; P0, F002-02 schema/contract submitted, production authoring endpoints not implemented. PRD v3 ownership R01, R02, R03, R04, R05, R08. Depends on Feature 001's [verified acceptance baseline](../../docs/implementation/F001-19-final-acceptance.md) and final review/merge, design approval, provider choice and secure import contract. Keep all original P0, Web + native Flutter first class. Education TicketBox and Product Workshop examples are mandatory scenarios, not product boundaries.
+Status: approved F002-01 design; P0, F002-02 schema/contract accepted and merged; F002-03 opt-in owner-only HTTP submitted, pending CI. PRD v3 ownership R01, R02, R03, R04, R05, R08. Depends on Feature 001's [verified acceptance baseline](../../docs/implementation/F001-19-final-acceptance.md) and final review/merge, design approval, provider choice and secure import contract. Keep all original P0, Web + native Flutter first class. Education TicketBox and Product Workshop examples are mandatory scenarios, not product boundaries.
 
 ## Goal and user stories
 
@@ -34,3 +34,5 @@ T01 full authoring (manual paste/topic with six slides/PPTX editable/warnings/ed
 [Clarifications, proposed limits, API and review gate](clarification.md) · [Native Flutter wireflow](flutter-wireflow.md) · [Browser authoring prototype](../../prototype/web/authoring/index.html). Feature001 PR20 merged. All design choices proposed, no production authoring code. Actual provider selection/account and design approval remain pending.
 
 F002-01 closed in PR21 bc918c5 after 6/6 user review, Prototype 2/2, Foundation 4/4. [F002-02 schema and version contract](schema-contract.md) pending CI. Preserve all Feature001 gates.
+
+F002-02 accepted/merged PR22 0d39d3b after exact-head 10/10 CI; [F002-03 HTTP design/implementation](draft-api.md). Full R01/R08 and T01/T14 remain unaccepted until client and later integration gates.

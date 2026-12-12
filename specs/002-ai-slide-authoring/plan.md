@@ -16,3 +16,5 @@ Proposed API design and resource limits must be reviewed in A; no implementation
 F002-01: proposed limits, contract and UI wireflows are in [clarification](clarification.md); user approval is required before phases B–F. Do not claim real AI or PPTX parsing from mock tests.
 
 F002-01 design/initial limits approved, PR21 merged bc918c5. Phase B begins with additive migration 006 and versioned private DTO contract; [schema-contract](schema-contract.md). Provider model/account evaluation still required before F002-08.
+
+F002-02 schema accepted PR22. F002-03 implements private opt-in authoring HTTP with full transaction CAS, owner locks, explicit approval and clone; [HTTP acceptance](draft-api.md). Authoring flag defaults false until trusted deployment and client integration. No new migration; preserve 001–006 checksums. Next F002-04 only after exact-head acceptance and merge.
