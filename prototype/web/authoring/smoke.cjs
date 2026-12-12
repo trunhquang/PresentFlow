@@ -14,6 +14,7 @@ const {chromium}=require('playwright');
  const assertDisabled=async id=>assert.equal(await p.locator('#'+id).isDisabled(),true,id);
  try{
   await p.goto(root);await shot('01-source');
+  const initial=await p.locator('#paste').inputValue();await p.locator('#paste').fill('x'.repeat(201));await click('create-manual');assert.equal(await p.locator('#author').isVisible(),false);assert.equal(await p.locator('#paste').inputValue(),'x'.repeat(201));await p.locator('#paste').fill(initial);
   await click('create-manual');await text('slide-count','3 slide');await shot('02-editor-desktop');
   await p.locator('#title').fill('Demo bản nháp');await click('add');await text('slide-count','4 slide');
   await click('up');await click('down');await click('remove');await text('slide-count','3 slide');

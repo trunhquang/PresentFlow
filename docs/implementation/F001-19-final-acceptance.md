@@ -1,6 +1,6 @@
 # F001-19 — Final acceptance report (Feature 001 scope)
 
-Review date: 2026-12-12. **Recommendation: accept Feature 001's implemented live presentation scope in CI; do not approve production launch or full MVP.** F001-19 documentation/review PR remains pending its own exact-head CI and merge. Baseline is merged [PR #19](https://github.com/trunhquang/PresentFlow/pull/19) at 56119574f15b32aa0398067c6447f0af79c780cd. Head 9a0742dc90d88dda3809b088f3dfb462ff9629cf, tested merge checkout 5b08bdb33f92cc9de7a09131b60703b45739dc7b. The merge commit is a separate identity; its content tree equals the accepted PR's merged tree. New main-push runs were in progress during this review (48932887475, 48932887469); they are not represented as PASS.
+Review date: 2026-12-12. **Recommendation: accept Feature 001's implemented live presentation scope in CI; do not approve production launch or full MVP.** F001-19 documentation/review PR #20 passed its own exact-head CI and merged; see final closure addendum. Baseline is merged [PR #19](https://github.com/trunhquang/PresentFlow/pull/19) at 56119574f15b32aa0398067c6447f0af79c780cd. Head 9a0742dc90d88dda3809b088f3dfb462ff9629cf, tested merge checkout 5b08bdb33f92cc9de7a09131b60703b45739dc7b. The merge commit is a separate identity; its content tree equals the accepted PR's merged tree. New main-push runs were in progress during this review (48932887475, 48932887469); they are not represented as PASS.
 
 ## Executive result
 
