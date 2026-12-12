@@ -80,7 +80,9 @@ class _CatalogState extends State<AuthoringCatalog>{
         const Tag('FOCUS PRESENTATION'),heading(widget.room.name),
         Panel(children:[heading('Tạo bản nháp'),
           TextField(key:const ValueKey('draft-new-title'),controller:_title,enabled:!_busy,onChanged:(_)=>setState((){}),decoration:const InputDecoration(labelText:'Tên bài trình chiếu mới')),
-          muted('Tạo thủ công hoặc dán văn bản. AI và PPTX chưa khả dụng.'),
+          muted(pptxEnabled
+            ?'Tạo bản nháp để nhập PPTX, dán văn bản hoặc tự soạn slide. AI chưa khả dụng.'
+            :'Tạo thủ công hoặc dán văn bản. AI và PPTX chưa khả dụng.'),
           FilledButton(key:const ValueKey('draft-create'),onPressed:_busy||!_ready||!draftTitleValid(_title.text)?null:()=>_open(),child:const Text('Tạo bản nháp'))]),
         Panel(children:[heading('Revision trong phòng'),
           OutlinedButton(onPressed:_busy?null:()=>_load(),child:const Text('Tải lại revision')),

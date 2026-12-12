@@ -62,7 +62,10 @@ class _PptxReviewState extends State<PptxReview>{
   }
   void _setCandidate(ImportCandidate? c){
     _candidateExpiry?.cancel();
-    setState((){_candidate=c;_selected=0;_confirmed=false;});
+    setState((){
+      if(_candidate?.id!=c?.id)_mode='append';
+      _candidate=c;_selected=0;_confirmed=false;
+    });
     if(c!=null){
       _candidateExpiry=Timer(c.expiresAt.difference(DateTime.now()),(){
         if(mounted&&!_denied)setState((){_candidate=null;_ready=false;_confirmed=false;_error='Bản import đã hết hạn. Kiểm tra máy chủ.';});
@@ -71,7 +74,8 @@ class _PptxReviewState extends State<PptxReview>{
   }
   Future<void> _refresh()async{
     if(_busy||!_usable)return;
-    setState((){_busy=true;_ready=false;_error='';_confirmed=false;});
+    // A different client may have staged a review since this file was picked.
+    setState((){_busy=true;_ready=false;_error='';_confirmed=false;_file=null;});
     try{
       final m=_base.meta,d=await widget.api.draft(widget.identity,m.roomId,m.id);
       final c=await widget.api.getImport(widget.identity,d);
@@ -83,7 +87,7 @@ class _PptxReviewState extends State<PptxReview>{
   }
   Future<void> _pick()async{
     if(_busy||!_ready||!_usable||_candidate!=null||_base.meta.approved)return;
-    setState((){_busy=true;_error='';});
+    setState((){_busy=true;_error='';_file=null;});
     try{final bytes=await pickPptx();if(_usable)setState(()=>_file=bytes);}
     catch(e){_fail(e);}
     finally{if(mounted)setState(()=>_busy=false);}
