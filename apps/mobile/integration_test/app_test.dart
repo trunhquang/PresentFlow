@@ -1,6 +1,7 @@
 // Device-side integration: runs the actual production entrypoint using real
 // Fastify/PostgreSQL/Socket.IO. Test identities are retrieved only from a
 // disposable loopback CI service. Never compile credentials into the APK.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:material_ui/material_ui.dart';
@@ -16,17 +17,37 @@ const handoff=String.fromEnvironment('PF_NATIVE_TEST_ORIGIN');
 late final IntegrationTestWidgetsFlutterBinding binding;
 Future<Map<String,dynamic>> fixture()async{
   if(origin!='http://127.0.0.1:3101'||handoff!='http://127.0.0.1:3102')throw StateError('CI loopback required');
-  final http=HttpClient()..connectionTimeout=const Duration(seconds:8)..findProxy=((_)=>'DIRECT');
-  try{
-    final request=await http.getUrl(Uri.parse('$handoff/fixture')).timeout(const Duration(seconds:10));
-    request.followRedirects=false;
-    final res=await request.close().timeout(const Duration(seconds:10));
-    if(res.statusCode!=200)throw StateError('Fixture unavailable: HTTP ${res.statusCode}');
-    if(res.headers.value('x-presentflow-fixture')!='device-ci-v1')throw StateError('Fixture response not from CI handoff');
-    final data=jsonDecode(await utf8.decoder.bind(res).join().timeout(const Duration(seconds:10))) as Map<String,dynamic>;
-    print('PF_DEVICE_FIXTURE: HTTP 200 from disposable loopback handoff');
-    return data;
-  }finally{http.close(force:true);}
+  // Read-only bootstrap GET only, before any UI or command assertion.
+  // No retry of invalid HTTP status, header, schema, mutations or whole tests.
+  const maxAttempts=4;
+  for(var attempt=1;attempt<=maxAttempts;attempt++){
+    final http=HttpClient()..connectionTimeout=const Duration(seconds:6)..findProxy=((_)=>'DIRECT');
+    print('PF_DEVICE_FIXTURE_ATTEMPT: $attempt/$maxAttempts');
+    try{
+      Future<Map<String,dynamic>> read()async{
+        final request=await http.getUrl(Uri.parse('$handoff/fixture'));
+        request.followRedirects=false;
+        final res=await request.close();
+        if(res.statusCode!=200)throw StateError('Fixture unavailable: HTTP '+res.statusCode.toString());
+        if(res.headers.value('x-presentflow-fixture')!='device-ci-v1')throw StateError('Fixture response not from CI handoff');
+        return jsonDecode(await utf8.decoder.bind(res).join()) as Map<String,dynamic>;
+      }
+      final data=await read().timeout(const Duration(seconds:8));
+      print('PF_DEVICE_FIXTURE: HTTP 200 from disposable loopback handoff');
+      return data;
+    }on SocketException{
+      print('PF_DEVICE_FIXTURE_RETRY: attempt=$attempt reason=socket');
+      if(attempt==maxAttempts)rethrow;
+    }on TimeoutException{
+      print('PF_DEVICE_FIXTURE_RETRY: attempt=$attempt reason=timeout');
+      if(attempt==maxAttempts)rethrow;
+    }on HttpException{
+      print('PF_DEVICE_FIXTURE_RETRY: attempt=$attempt reason=http-transport');
+      if(attempt==maxAttempts)rethrow;
+    }finally{http.close(force:true);}
+    await Future<void>.delayed(Duration(seconds:attempt));
+  }
+  throw StateError('Fixture retry budget exhausted');
 }
 Future<void> waitFor(WidgetTester t,bool Function() condition,String label,{int seconds=20})async{
   final stop=DateTime.now().add(Duration(seconds:seconds));

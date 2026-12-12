@@ -15,6 +15,8 @@ function reply(res,status,value){
 }
 const server=createServer(async(req,res)=>{
   if(!['127.0.0.1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress)){res.writeHead(404).end();return;}
+  // Credential-free health probe for actual emulator transport.
+  if(req.method==='GET'&&req.url==='/healthz'){reply(res,200,{status:'ok',service:'presentflow-ci-handoff'});return;}
   if(req.method==='GET'&&req.url==='/fixture'){
     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store','X-PresentFlow-Fixture':'device-ci-v1','Content-Length':data.length});res.end(data);return;
   }
