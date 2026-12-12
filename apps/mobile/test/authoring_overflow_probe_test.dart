@@ -1,6 +1,6 @@
 // Same operations as original failing test, split by viewport. Also runs
 // unchanged against the immutable pre-fix checkout in PR25 CI.
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' as foundation;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:presentflow_mobile/presentation/authoring.dart';
@@ -11,11 +11,11 @@ void main(){
     final label='${size.width.toInt()}x${size.height.toInt()}';
     testWidgets('authoring overflow probe $label text scale 2',(t)async{
       final api=AuthoringFixtureApi();final id=await api.authenticateTeacher('teacher.test.token');
-      final previous=FlutterError.onError;
+      final previous=foundation.FlutterError.onError;
       var phase='mount';
-      FlutterError.onError=(details){
-        debugPrintSynchronously('PF_AUTHOR_LAYOUT_ERROR viewport=$label phase=$phase ${details.exceptionAsString()}');
-        debugPrintSynchronously(details.toString());
+      foundation.FlutterError.onError=(details){
+        foundation.debugPrintSynchronously('PF_AUTHOR_LAYOUT_ERROR viewport=$label phase=$phase ${details.exceptionAsString()}');
+        foundation.debugPrintSynchronously(details.toString());
         previous?.call(details);
       };
       void check(String next){
@@ -23,7 +23,7 @@ void main(){
         phase=next;
       }
       try{
-        debugPrintSynchronously('PF_AUTHOR_LAYOUT_PROBE viewport=$label scale=2');
+        foundation.debugPrintSynchronously('PF_AUTHOR_LAYOUT_PROBE viewport=$label scale=2');
         await t.binding.setSurfaceSize(size);
         await t.pumpWidget(MaterialApp(home:MediaQuery(data:MediaQueryData(size:size,textScaler:TextScaler.linear(2)),
           child:DraftEditor(api:api,identity:id,initial:api.current))));
@@ -39,9 +39,9 @@ void main(){
         await t.pump(const Duration(milliseconds:1000));await t.pumpAndSettle();
         expect(api.current.slides.single.body,'Updated at '+size.width.toString());
         check('acknowledged');
-        debugPrintSynchronously('PF_AUTHOR_LAYOUT_PROBE_PASS viewport=$label');
+        foundation.debugPrintSynchronously('PF_AUTHOR_LAYOUT_PROBE_PASS viewport=$label');
       }finally{
-        FlutterError.onError=previous;
+        foundation.FlutterError.onError=previous;
         await t.pumpWidget(const SizedBox.shrink());await t.pump();
         await t.binding.setSurfaceSize(null);id.clear();api.close();
       }

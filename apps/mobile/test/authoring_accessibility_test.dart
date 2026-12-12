@@ -2,7 +2,7 @@
 // Actual Android IME and real backend gates remain separate and unchanged.
 import 'dart:io';
 import 'dart:ui' as ui;
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' as foundation;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,11 +47,11 @@ void main(){
   for(final p in profiles){
     testWidgets('FIX-42 ${p.id} text scale 200 percent, dropdown and IME inset',(t)async{
       final api=AuthoringFixtureApi();final identity=await api.authenticateTeacher('teacher.test.token');
-      final previous=FlutterError.onError;
+      final previous=foundation.FlutterError.onError;
       var phase='mount';
-      FlutterError.onError=(details){
-        debugPrintSynchronously('PF_AUTHOR_LAYOUT_ERROR viewport=${p.id} phase=$phase ${details.exceptionAsString()}');
-        debugPrintSynchronously(details.toString());
+      foundation.FlutterError.onError=(details){
+        foundation.debugPrintSynchronously('PF_AUTHOR_LAYOUT_ERROR viewport=${p.id} phase=$phase ${details.exceptionAsString()}');
+        foundation.debugPrintSynchronously(details.toString());
         previous?.call(details);
       };
       void check(String next){
@@ -125,14 +125,14 @@ void main(){
         expect(save.hitTestable(),findsOneWidget);
         expect(t.widget<TextField>(field).controller!.text,'Giữ nội dung khi mở bàn phím');
         check('complete');
-        debugPrintSynchronously('PF_AUTHOR_SCALE_CASE_PASS ${p.id} ${p.size.width.toInt()}x${p.size.height.toInt()} scale=2 inset=${p.inset.toInt()}');
+        foundation.debugPrintSynchronously('PF_AUTHOR_SCALE_CASE_PASS ${p.id} ${p.size.width.toInt()}x${p.size.height.toInt()} scale=2 inset=${p.inset.toInt()}');
       }catch(_){
         if(find.byKey(_root).evaluate().length==1){
-          try{await _capture(t,'diagnostic-${p.id}-$phase');}catch(e){debugPrintSynchronously('PF_AUTHOR_CAPTURE_FAILED ${p.id} $e');}
+          try{await _capture(t,'diagnostic-${p.id}-$phase');}catch(e){foundation.debugPrintSynchronously('PF_AUTHOR_CAPTURE_FAILED ${p.id} $e');}
         }
         rethrow;
       }finally{
-        FlutterError.onError=previous;
+        foundation.FlutterError.onError=previous;
         t.view.resetViewInsets();
         await t.pumpWidget(const SizedBox.shrink());await t.pump();
         t.view.resetPhysicalSize();t.view.resetDevicePixelRatio();
