@@ -1,6 +1,6 @@
 # PresentFlow
 
-AI-assisted interactive presentation platform for individuals, teams and organizations. Education is one use case, alongside meetings, conferences, training, workshops and product demos. **Feature 001 live presentation scope implemented and accepted in CI; final traceability review pending. Web and native Flutter share a real backend. No production deployment or full MVP acceptance claim.**
+AI-assisted interactive presentation platform for individuals, teams and organizations. Education is one use case, alongside meetings, conferences, training, workshops and product demos. **Feature 001 live presentation scope accepted and merged (19/19 tasks); Feature 002 design review in progress. Web and native Flutter share a real backend. No production deployment or full MVP acceptance claim.**
 
 ## Start here
 - [Product Vision and Role Vocabulary](docs/PRODUCT-VISION.md)

@@ -12,3 +12,5 @@ Entry gate: final F001-19 review/merge; approved S04/S05 Web and Flutter authori
 | F — Integrated acceptance | Both contexts, import/edit/AI suggestions/approve/new session, old live unaffected | C/D/E; T01 and T14 scoped, all Feature 001 gates and screenshots, PRD matrix update |
 
 Proposed API design and resource limits must be reviewed in A; no implementation or approved architecture change is claimed. Treat provider credentials, imported files and generated text as sensitive. Track estimated token cost/latency without publishing fabricated metrics. If provider access missing, mark real-provider acceptance BLOCKED, not PASS. Avoid broad dependency upgrades until justified.
+
+F002-01: proposed limits, contract and UI wireflows are in [clarification](clarification.md); user approval is required before phases B–F. Do not claim real AI or PPTX parsing from mock tests.
