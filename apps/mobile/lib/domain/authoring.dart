@@ -4,11 +4,15 @@ import 'models.dart';
 const draftTemplates=['title','content','quiz'];
 const maxDraftSlides=60,maxDraftTitle=200,maxDraftBody=8000,maxPaste=40000;
 String normalizeDraftText(String s)=>s.replaceAll(RegExp(r'\r\n?'),'\n');
-bool _unicode(String s)=>!s.codeUnits.asMap().entries.any((e){
-  final n=e.value,i=e.key,c=s.codeUnits;
-  return n>=0xd800&&n<=0xdbff?(i+1==c.length||c[i+1]<0xdc00||c[i+1]>0xdfff):
-    n>=0xdc00&&n<=0xdfff&&(i==0||c[i-1]<0xd800||c[i-1]>0xdbff);
-});
+bool _unicode(String s){
+  final c=s.codeUnits;
+  for(var i=0;i<c.length;i++){
+    final n=c[i];
+    if(n>=0xd800&&n<=0xdbff){if(i+1==c.length||c[i+1]<0xdc00||c[i+1]>0xdfff)return false;i++;}
+    else if(n>=0xdc00&&n<=0xdfff)return false;
+  }
+  return true;
+}
 bool draftTitleValid(String s)=>s.trim().isNotEmpty&&s.runes.length<=maxDraftTitle&&_unicode(s)&&!RegExp(r'[\x00-\x1f\x7f]').hasMatch(s);
 bool draftBodyValid(String s)=>s.runes.length<=maxDraftBody&&_unicode(s)&&!RegExp(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]').hasMatch(s);
 int _version(Object? n){final v=positive(n);if(v>2147483647)invalid();return v;}

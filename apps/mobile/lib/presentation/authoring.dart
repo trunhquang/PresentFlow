@@ -68,7 +68,7 @@ class _CatalogState extends State<AuthoringCatalog>{
     if(mounted&&!_blocked&&widget.identity.usable)await _load();
   }
   @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:const Text('Soạn bài trình chiếu')),
+    appBar:AppBar(title:const Text('Soạn bài trình chiếu'),leading:BackButton(onPressed:_busy?null:()=>Navigator.of(context).pop())),
     body:SafeArea(child:boundedScroll([
       if(_blocked||!widget.identity.usable)...[notice('Không thể truy cập danh sách.',error:true)]
       else ...[

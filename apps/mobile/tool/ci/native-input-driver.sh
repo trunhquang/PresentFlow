@@ -28,3 +28,14 @@ capture_ime 2
 device shell input keyevent 123 67 67 67 67 67
 device shell input text teacher.test.token
 echo 'PF_HOST_OS_INPUT_2'
+wait_marker PF_AUTHOR_IME_READY_1 60
+capture_ime 3
+# The fixture title is exactly 12 characters: Native draft.
+device shell input keyevent 123
+device shell input keyevent 67 67 67 67 67 67 67 67 67 67 67 67
+device shell input text NativeTitle
+echo 'PF_HOST_AUTHOR_OS_INPUT_1'
+wait_marker PF_AUTHOR_IME_READY_2 55
+capture_ime 4
+device shell input text NativeBody
+echo 'PF_HOST_AUTHOR_OS_INPUT_2'

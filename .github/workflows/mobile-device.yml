@@ -191,12 +191,15 @@ jobs:
           grep -Fq 'PF_INPUT_SYNTHETIC_PASS' "$PF_ANDROID_EVIDENCE/input-drive.log"
           grep -Fq 'PF_INPUT_NATIVE_PASS' "$PF_ANDROID_EVIDENCE/input-drive.log"
           grep -Fq 'PF_HOST_OS_INPUT_2' "$PF_ANDROID_EVIDENCE/native-host.log"
+          grep -Fq 'PF_AUTHOR_IME_NATIVE_PASS' "$PF_ANDROID_EVIDENCE/input-drive.log"
+          grep -Fq 'PF_HOST_AUTHOR_OS_INPUT_1' "$PF_ANDROID_EVIDENCE/native-host.log"
+          grep -Fq 'PF_HOST_AUTHOR_OS_INPUT_2' "$PF_ANDROID_EVIDENCE/native-host.log"
           python3 - <<'PY'
           import json, os, hashlib
           from pathlib import Path
           root = Path(os.environ['PF_ANDROID_EVIDENCE'])
           evidence = []
-          for n in (1, 2):
+          for n in (1, 2, 3, 4):
               path = root / f'native-ime-{n}.png'
               data = path.read_bytes()
               assert data.startswith(bytes.fromhex('89504e470d0a1a0a')) and len(data) > 1024
@@ -204,7 +207,7 @@ jobs:
           (root / 'input-diagnostic.json').write_text(json.dumps({
               'status': 'PASS', 'profile': os.environ['PF_DEVICE_PROFILE'],
               'commit': os.environ['PF_CHECKOUT_SHA'],
-              'backend': 'FixtureApi only', 'keyboard': 'actual Android IME visible + adb OS key events; not soft-key touch or physical device',
+              'backend': 'FixtureApi only (entry and production DraftEditor)', 'authoring_ime': 'PASS', 'keyboard': 'actual Android IME visible + adb OS key events; not soft-key touch or physical device',
               'screenshots': evidence}, indent=2) + '\n')
           PY
       - name: Collect diagnostic logs

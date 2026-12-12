@@ -6,6 +6,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:presentflow_mobile/main.dart';
 import 'package:presentflow_mobile/domain/models.dart';
 import '../test/support/fixture_api.dart';
+import '../test/support/authoring_fixture.dart';
+import 'package:presentflow_mobile/presentation/authoring.dart';
 import 'support/controlled_input.dart';
 
 final field = find.byKey(const ValueKey('access-token'));
@@ -144,4 +146,40 @@ void main() {
       await stop(t, api);
     }
   }, timeout: const Timeout(Duration(minutes: 2)));
+
+  testWidgets('F002-05 actual editor native IME focus and reopen with OS input', (t) async {
+    final api=AuthoringFixtureApi();
+    final identity=await api.authenticateTeacher(right);
+    expect(binding.testTextInput.isRegistered,false);
+    final title=find.byKey(const ValueKey('author-slide-title'));
+    final body=find.byKey(const ValueKey('author-slide-body'));
+    final save=find.byKey(const ValueKey('author-save'));
+    try{
+      await t.pumpWidget(MaterialApp(home:DraftEditor(api:api,identity:identity,initial:api.current)));
+      await t.pump();
+      final tab=find.byKey(const ValueKey('author-edit-tab'));
+      if(tab.evaluate().isNotEmpty){await t.tap(tab);await t.pump();}
+      await inputWait(t,()=>title.evaluate().length==1,'editor title');
+      await t.ensureVisible(title);await t.tap(title);
+      await inputWait(t,()=>editable(t,title).focusNode.hasFocus&&t.view.viewInsets.bottom>0,'editor native IME opened title');
+      // No synthetic enterText or controller write. Host sends Android OS input.
+      print('PF_AUTHOR_IME_READY_1');
+      await inputWait(t,()=>editable(t,title).controller.text=='NativeTitle','editor title OS input',seconds:40);
+      await inputWait(t,()=>save.hitTestable().evaluate().isNotEmpty,'save visible above IME');
+      await clearInputFocus(t);
+      await inputWait(t,()=>t.view.viewInsets.bottom==0,'editor IME closed');
+      await t.ensureVisible(body);await t.tap(body);
+      await inputWait(t,()=>editable(t,body).focusNode.hasFocus&&t.view.viewInsets.bottom>0,'editor native IME reopened body');
+      print('PF_AUTHOR_IME_READY_2');
+      await inputWait(t,()=>editable(t,body).controller.text=='NativeBody','editor body OS input',seconds:40);
+      await inputWait(t,()=>save.hitTestable().evaluate().isNotEmpty,'save visible above reopened IME');
+      await clearInputFocus(t);
+      await inputWait(t,()=>api.current.slides.single.title=='NativeTitle'&&api.current.slides.single.body=='NativeBody','editor saves both fields',seconds:20);
+      expect(t.takeException(),isNull);
+      print('PF_AUTHOR_IME_NATIVE_PASS');
+    }finally{
+      identity.clear();
+      await stop(t,api);
+    }
+  },timeout:const Timeout(Duration(minutes:2)));
 }
