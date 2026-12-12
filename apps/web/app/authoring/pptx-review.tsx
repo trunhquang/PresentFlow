@@ -82,11 +82,13 @@ export function ImportReview({token,initial,onClose,onApplied,onDenied}:{token:s
             <h3>Speaker notes · Riêng tư</h3><p className="pptx-private-notes">{slide.speakerNotes||'Không có ghi chú.'}</p>
             <ul>{slide.warnings.map(w=><li key={w}>{warningLabels[w]}</li>)}</ul></section>}
         </div>
-        <p>Có thể sửa nội dung trong editor sau khi áp dụng. Chưa duyệt và chưa bắt đầu live.</p>
-        <label><input type="radio" name="pptx-mode" checked={mode==='append'} disabled={busy} onChange={()=>{setMode('append');setConfirm(false);}}/> Thêm vào cuối draft</label>
-        <label><input type="radio" name="pptx-mode" checked={mode==='replace'} disabled={busy} onChange={()=>{setMode('replace');setConfirm(false);}}/> Thay toàn bộ slide hiện tại</label>
-        <p role="status">Sau áp dụng: {count}/60 slide.</p>
-        <label><input type="checkbox" checked={confirm} disabled={busy||!ready||stale||count>60} onChange={e=>setConfirm(e.target.checked)}/> Tôi đã kiểm tra nội dung, notes và cảnh báo; đồng ý {mode==='replace'?'thay toàn bộ slide':'thêm slide'}.</label>
+        <fieldset className="pptx-mode">
+          <legend>Cách nhập vào bản nháp</legend>
+          <label className="pptx-choice"><input type="radio" name="pptx-mode" checked={mode==='append'} disabled={busy} onChange={()=>{setMode('append');setConfirm(false);}}/><span>Thêm vào cuối bản nháp</span></label>
+          <label className="pptx-choice"><input type="radio" name="pptx-mode" checked={mode==='replace'} disabled={busy} onChange={()=>{setMode('replace');setConfirm(false);}}/><span>Thay toàn bộ slide hiện tại</span></label>
+        </fieldset>
+        <p role="status">Sau khi nhập sẽ có {count}/60 slide. Bạn vẫn có thể chỉnh sửa trước khi duyệt và trình chiếu.</p>
+        <label className="pptx-choice"><input type="checkbox" checked={confirm} disabled={busy||!ready||stale||count>60} onChange={e=>setConfirm(e.target.checked)}/><span>Tôi đã kiểm tra nội dung, ghi chú và cảnh báo. Tôi đồng ý {mode==='replace'?'thay toàn bộ slide':'thêm slide vào cuối bản nháp'}.</span></label>
         <div className="authoring-actions"><button disabled={busy} onClick={()=>void cancel()}>Hủy bản import</button><button className="primary" disabled={busy||!ready||stale||!confirm||count>60} onClick={()=>void apply()}>Áp dụng vào bản nháp</button></div>
       </>}
     </section>

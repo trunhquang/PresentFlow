@@ -34,6 +34,17 @@ async function run(id,fn){await fn();cases.push({id,status:'PASS'});console.log(
     const review=p.getByTestId('pptx-review');
     const check=p.getByRole('checkbox');
     const apply=button('Áp dụng vào bản nháp');
+    async function verifyChoices(){
+      const group=p.getByRole('group',{name:'Cách nhập vào bản nháp'});
+      assert.equal(await group.getByRole('radio').count(),2);
+      const aligned=await review.locator('input[type=radio], input[type=checkbox]').evaluateAll(inputs=>inputs.map(input=>{
+        const label=input.labels[0],box=input.getBoundingClientRect();
+        const text=label.querySelector('span').getBoundingClientRect();
+        return label.getBoundingClientRect().height>=44 && text.left>=box.right && text.left-box.right<=16 &&
+          text.top<box.bottom && text.bottom>box.top;
+      }));
+      assert.deepEqual(aligned,[true,true,true]);
+    }
     const open=async()=>{await p.getByTestId('open-pptx-import').click();await review.waitFor();};
     const select=async(file)=>{await p.waitForFunction(()=>{const input=document.querySelector('#pptx-file');return input&&!input.disabled;});await choose.setInputFiles(file);};
     const upload=async(file)=>{await select(file);await button('Tải lên để review').click();await heading('Review 2 slide').waitFor();};
@@ -60,6 +71,7 @@ async function run(id,fn){await fn();cases.push({id,status:'PASS'});console.log(
       await p.getByTestId('pptx-preview').getByText('TicketBox — Giữ ghế').waitFor();
       await p.getByText('SYNTHETIC_PRIVATE_NOTE',{exact:true}).waitFor();
       await p.getByText('Không giữ nguyên bố cục.',{exact:true}).waitFor();
+      await verifyChoices();
       await capture(p,'01-education-review');
     });
     await run('WI-02',async()=>{
@@ -81,7 +93,7 @@ async function run(id,fn){await fn();cases.push({id,status:'PASS'});console.log(
       assert.equal(await button('Tải lên để review').isDisabled(),true);
       assert.deepEqual(await get(),d);
       await upload(process.env.PF_PPTX_CI_WORKSHOP);
-      assert.equal(await p.getByRole('radio',{name:'Thêm vào cuối draft'}).isChecked(),true);
+      assert.equal(await p.getByRole('radio',{name:'Thêm vào cuối bản nháp'}).isChecked(),true);
       assert.equal(await check.isChecked(),false);assert.equal(await apply.isDisabled(),true);
       const changed=await backend('PUT',dp,{title:'Concurrent import edit',expectedDraftVersion:d.draftVersion,slides:d.slides.map(({ordinal,...s})=>s)});
       await button('Kiểm tra bản import trên máy chủ').click();
@@ -96,6 +108,7 @@ async function run(id,fn){await fn();cases.push({id,status:'PASS'});console.log(
       await p.setViewportSize({width:375,height:812});
       assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
       await p.getByRole('radio',{name:'Thay toàn bộ slide hiện tại'}).check();
+      await verifyChoices();
       await capture(p,'04-mobile-replace');
       const previous=d;
       await check.check();await apply.click();await heading('Slide Editor').waitFor();
