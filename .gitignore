@@ -16,3 +16,6 @@ prototype/web/server.log
 apps/mobile/evidence-widgets/
 apps/mobile/evidence-device/
 apps/mobile/apk-evidence/
+
+services/pptx-worker/__pycache__/
+services/pptx-worker/evidence/

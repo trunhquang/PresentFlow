@@ -1,0 +1,5 @@
+*
+!Dockerfile
+!parser.py
+!worker.py
+!tests.py

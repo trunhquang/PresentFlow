@@ -1,6 +1,6 @@
 # F002-05 — Native Flutter Slide Editor (R01/R08; partial T01/T14)
 
-Status: implementation submitted, pending exact-head CI and visual review. F002-01 approved native wireflow; F002-04 accepted PR24, merge 774809cb53e88d5900c6baa4d9cb1f3b295b336a. No AI/PPTX calls, fake provider, new dependency, or migration. General-purpose presenter use cases include Product Workshop and TicketBox Education.
+Status: accepted and merged in native Android emulator/manual authoring scope via PR25. F002-01 approved native wireflow; F002-04 accepted PR24, merge 774809cb53e88d5900c6baa4d9cb1f3b295b336a. No AI/PPTX calls, fake provider, new dependency, or migration. General-purpose presenter use cases include Product Workshop and TicketBox Education.
 
 ## Native architecture and design
 - Presenter workspace exposes Soạn slide only with compile-time PF_NATIVE_AUTHORING_ENABLED=true (default false). Existing trusted configured origin/TLS and memory-only Identity; backend ENABLE_AUTHORING_API=true required. Standalone APK without flag remains existing F001 app. No public release.
@@ -37,3 +37,16 @@ Historical head ab3daa62cbdb9edf4e1fcdec4098ff506c94588e, checkout 93236273d622f
 | FIX-44 | New Foundation + Android runs on fixed head; require all existing 91 PNGs/18 manifests plus 12 scale PNGs/one acceptance manifest (103/19), baseline reproduction as separate diagnostic. Verify artifact bytes and review actual new screenshots before accepting. |
 
 The new large-text widget screenshots model keyboard insets and use fixture transport; they are not actual OS keyboard screenshots or real backend acceptance. The unchanged real Android IME gate continues to prove OS keyboard input and reopen at default scale, and FE cases use actual Fastify/PostgreSQL. Physical devices, actual OS 200% IME and screen-reader validation remain unverified. All fixes P0, pending exact-head CI and visual review; historical failure preserved. RK-06 unaffected by this layout defect.
+
+## F002-05 closure
+F002-05 accepted and merged via PR25 df31eba2010ea368905ac7ebd2a94a2c87a2dc18. [Acceptance comment](https://github.com/trunhquang/PresentFlow/pull/25#issuecomment-7650227661), exact head e027f2fe9d6d7bca62435cb06fb983b4b8e7d241 / checkout 847bd7a49b55a26bc93a077cea01cf3dd9dc7624; merged tree identical to tested tree 9a43a663f90f5670bc0328ae8a69f8b8025131fc. [Foundation 48963236530](https://github.com/trunhquang/PresentFlow/actions/runs/48963236530) 4/4, [Android 48963236398](https://github.com/trunhquang/PresentFlow/actions/runs/48963236398) 6/6. FIX-40 actual old source reproduction: material_ui 1.13.0 dropdown.dart:1725:18 Row, 390x844 overflow 210px, 800x960 120px, 844x390 94px. FIX-41–43 fixed constraints, 3/3 original probes, 6/6 2x viewport tests, 30/30 Flutter suite, clean analyze, 12 new widget renders. FIX-44 FE16, MC18, real default-scale OS IME, WE10, 116+13 API, AS8 AC12 TX9 SEC12, 103 required PNGs/19 acceptance manifests + separate baseline diagnostic checked from 11 ZIPs in review. Artifact IDs: scale 16611064764, phone 16612089882, tablet 16613100949, input phone 16611989331, input tablet 16612380865, matrix 16612896216, web 16612535100, draft 16611814112, schema 16612038388, TX 16611699676, SEC 16612048449. RK-06 20 HTTP probes, controlled mapping recovery both, polls153/147, zero spontaneous incidents/retries. Native text-only opt-in; no physical/iOS, actual 2x OS IME, screen reader or public deployment acceptance.
+
+### FIX-40–44 and open UX P2
+- [x] FIX-40 baseline reproduced and exact dropdown Row identified.
+- [x] FIX-41 bounded dropdown, footer and dialog fix verified.
+- [x] FIX-42 all three original probes and six 2x cases pass.
+- [x] FIX-43 twelve real widget renders and baseline diagnostic verified.
+- [x] FIX-44 full exact-head CI and evidence matrix pass.
+- NATIVE-UX-01 (P2): at 375px/2x, Quiz placeholder and private notes labels partly clipped; improve wrapping/readability without reducing scale.
+- NATIVE-UX-02 (P2): conflict compare requires long scrolling; evaluate navigation for larger decks.
+- NATIVE-UX-03: actual 2x OS IME, TalkBack/VoiceOver, physical devices and iOS remain unverified. Widget insets are simulation, not OS accessibility certification.
