@@ -18,7 +18,6 @@ import {buildServer} from '../src/server.js';
 const url=process.env.TEST_DATABASE_URL;
 const oidc={issuer:'https://draft-api.example.test',audience:'presentflow-api',jwksUrl:'https://draft-api.example.test/jwks'};
 type Method='GET'|'POST'|'PUT'|'DELETE';
-type Result=Awaited<ReturnType<ReturnType<typeof buildServer>['app']['inject']>>;
 const item=(title='Slide',slideId:string|null=null,body='Nội dung',speakerNotes='PRIVATE_DRAFT',template='content')=>({slideId,title,body,speakerNotes,template});
 const save=(version:number,slides:ReturnType<typeof item>[],title='Workshop')=>({expectedDraftVersion:version,title,slides});
 const editable=(s:DraftSlide)=>item(s.title,s.slideId,s.body,s.speakerNotes,s.template);
@@ -55,6 +54,7 @@ test('F002-03 owner authoring HTTP, atomicity, concurrency and immutable live se
       if(payload!==undefined)headers['content-type']=contentType;
       return api.inject({method,url:path,headers,payload:payload===undefined?undefined:typeof payload==='string'?payload:JSON.stringify(payload),remoteAddress:'192.0.2.55'});
     }
+    type Result=Awaited<ReturnType<typeof req>>;
     function check(r:Result,status:number,code?:string){
       assert.equal(r.statusCode,status,'unexpected HTTP status '+r.statusCode);
       assert.equal(r.headers['cache-control'],'no-store');
@@ -74,7 +74,7 @@ test('F002-03 owner authoring HTTP, atomicity, concurrency and immutable live se
       const r=await p.query("SELECT jsonb_build_object('session',to_jsonb(s),'releases',(SELECT jsonb_agg(to_jsonb(r) ORDER BY slide_id) FROM releases r WHERE r.session_id=s.id),'receipts',(SELECT jsonb_agg(to_jsonb(c) ORDER BY command_id) FROM command_receipts c WHERE c.session_id=s.id),'outbox',(SELECT jsonb_agg(to_jsonb(o) ORDER BY sequence,event_type) FROM outbox o WHERE o.session_id=s.id),'notes',(SELECT jsonb_agg(to_jsonb(n) ORDER BY membership_id,slide_id) FROM notes n WHERE n.session_id=s.id)) value FROM sessions s WHERE s.id=$1",[sessionId]);
       assert.equal(r.rowCount,1);return r.rows[0]!.value;
     }
-    async function locked<T>(caseId:string,sql:string,args:unknown[],actions:(()=>Promise<Result>)[],beforeRelease?:(gate:PoolClient)=>Promise<void>):Promise<Result[]>{
+    async function locked(caseId:string,sql:string,args:unknown[],actions:(()=>Promise<Result>)[],beforeRelease?:(gate:PoolClient)=>Promise<void>):Promise<Result[]>{
       const gate=await p.connect();const pending:Promise<Result>[]=[];let open=false;
       try{
         await gate.query('BEGIN');open=true;
