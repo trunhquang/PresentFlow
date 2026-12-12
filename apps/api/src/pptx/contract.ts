@@ -30,7 +30,7 @@ export function parseExtracted(value:unknown):Extracted{
   if(!Array.isArray(r.slides)||r.slides.length<1||r.slides.length>60)throw bad();
   const slides=r.slides.map((v,i)=>{
     const s=exact(v,['ordinal','slideId','title','body','speakerNotes','template','warnings']);
-    if(s.ordinal!==i+1||s.slideId!==null)throw bad();
+    if(s.ordinal!==i+1||s.slideId!==null||s.template!==(i===0?'title':'content'))throw bad();
     const {warnings:_w,ordinal:_o,...slide}=s;
     return {slide,warnings:warningList(s.warnings)};
   });

@@ -24,7 +24,7 @@ export function ImportReview({token,initial,onClose,onApplied,onDenied}:{token:s
     }catch(e){fail(e);}
     finally{lock.current=false;if(alive.current)setBusy(false);}
   }
-  useEffect(()=>{alive.current=true;void refresh();return()=>{alive.current=false;};},[]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(()=>{alive.current=true;void refresh();return()=>{alive.current=false;};},[]);
   useEffect(()=>{
     if(!candidate)return;
     const timer=window.setTimeout(()=>{setCandidate(null);setReady(false);setConfirm(false);setError('Bản import đã hết hạn. Kiểm tra máy chủ.');},Math.max(0,Date.parse(candidate.expiresAt)-Date.now()));
