@@ -1,12 +1,14 @@
 'use client';
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {ApiError,denied,explain,type Room} from '../api';
+import {ImportReview} from './pptx-review';
+import {pptxEnabled} from './pptx-model';
 import {acknowledge,approveDraft,cloneDraft,createDraft,deleteDraft,dirty,fresh,getDraft,limits,listDrafts,move,newSlide,pasteSlides,putDraft,rebase,scalarLength,valid,validTitle,type Draft,type LocalSlide,type Model,type Summary,type Template} from './model';
 
 const labels:Record<Template,string>={title:'Tiêu đề',content:'Nội dung',quiz:'Quiz placeholder'};
 const message=(e:unknown)=>{
   const code=e instanceof ApiError?e.code:'';
-  const messages:Record<string,string>={STALE_DRAFT:'Xung đột phiên bản. Bản máy chủ đã thay đổi.',REVISION_APPROVED:'Revision đã được duyệt ở nơi khác.',DRAFT_UNSUPPORTED_ASSETS:'Bản này có tài nguyên đính kèm; chưa hỗ trợ sửa hoặc xóa.',CLONE_UNSUPPORTED_ASSETS:'Chưa hỗ trợ clone revision có tài nguyên.',INVALID_TRANSITION:'Cần lưu nội dung hợp lệ trước khi duyệt.',VERSION_EXHAUSTED:'Đã đạt giới hạn phiên bản.',PAYLOAD_TOO_LARGE:'Dữ liệu vượt giới hạn request.'};
+  const messages:Record<string,string>={STALE_DRAFT:'Xung đột phiên bản. Bản máy chủ đã thay đổi.',REVISION_APPROVED:'Revision đã được duyệt ở nơi khác.',DRAFT_UNSUPPORTED_ASSETS:'Bản này có tài nguyên đính kèm; chưa hỗ trợ sửa hoặc xóa.',CLONE_UNSUPPORTED_ASSETS:'Chưa hỗ trợ clone revision có tài nguyên.',INVALID_TRANSITION:'Cần lưu nội dung hợp lệ trước khi duyệt.',VERSION_EXHAUSTED:'Đã đạt giới hạn phiên bản.',PAYLOAD_TOO_LARGE:'Dữ liệu vượt giới hạn request.',IMPORT_PENDING:'Còn bản import chờ review. Mở Nhập PPTX để áp dụng hoặc hủy.'};
   return messages[code]??explain(e);
 };
 const uncertain=(e:unknown)=>!(e instanceof ApiError)||e.status>=500;
@@ -56,7 +58,7 @@ export function AuthoringWorkspace({token,room,onExit,onLogout}:Props){
       <label htmlFor="authoring-new-title">Tên bài trình chiếu mới</label><input id="authoring-new-title" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Ví dụ: Product Roadmap Workshop" required/>
       <p className="small muted">{scalarLength(title)}/200 ký tự · Tạo thủ công hoặc dán nội dung trong editor.</p>
       <button className="primary" disabled={busy||!ready||!validTitle(title)}>Tạo bản nháp</button>
-    </form><div className="authoring-sources"><span>Thủ công / Dán văn bản</span><span className="muted">AI tạo slide — chưa khả dụng</span><span className="muted">PPTX import — chưa khả dụng</span></div></section>
+    </form><div className="authoring-sources"><span>Thủ công / Dán văn bản</span><span className="muted">AI tạo slide — chưa khả dụng</span><span className="muted">{pptxEnabled?'Nhập PPTX từ editor':'PPTX import — chưa khả dụng'}</span></div></section>
     <section className="panel stack"><div className="authoring-top"><h2>Revision trong phòng</h2><button disabled={busy} onClick={()=>void load()}>Tải lại revision</button></div>
       {busy&&<p role="status">Đang tải dữ liệu…</p>}
       {!busy&&ready&&!items.length&&<p className="muted">Chưa có bản soạn thảo. Tạo bản nháp để bắt đầu.</p>}
@@ -82,6 +84,7 @@ function DraftEditor({token,room,initial,onBack,onClone,onLogout}:{token:string;
   const [pasteError,setPasteError]=useState('');
   const [confirm,setConfirm]=useState<'approve'|'delete'|null>(null);
   const [mustCatalog,setMustCatalog]=useState(false);
+  const [importOpen,setImportOpen]=useState(false);
   const unsaved=dirty(model),approved=!!model.base.approvedAt;
   const busy=phase==='saving'||phase==='checking'||phase==='action';
   const canEdit=!approved&&phase!=='denied'&&phase!=='action'&&!confirm&&!mustCatalog;
@@ -185,6 +188,10 @@ function DraftEditor({token,room,initial,onBack,onClone,onLogout}:{token:string;
       edit({slides:[...latest.current.slides,...rows]});setSelected(rows[0]!.key);setPaste('');setPasteError('');
     }catch(e){setPasteError(e instanceof Error?e.message:'Nội dung dán không hợp lệ.');}
   }
+  if(importOpen)return <ImportReview token={token} initial={model.base}
+    onClose={()=>{setImportOpen(false);lock.current=false;setPhase('ready');void checkServer();}}
+    onApplied={d=>{lock.current=false;setImportOpen(false);reset(d);}}
+    onDenied={()=>{lock.current=false;setImportOpen(false);setPhase('denied');setError('Không thể truy cập bản import.');}}/>;
   const status=approved?'Đã duyệt · bất biến':!online?'Offline · chỉ giữ local':phase==='saving'?'Đang lưu…':phase==='checking'?'Đang kiểm tra phiên bản…':phase==='action'?'Đang thực hiện…':phase==='conflict'?'Xung đột phiên bản':phase==='paused'?'Tạm dừng lưu':phase==='manual'?'Cần lưu thủ công':unsaved?'Chưa lưu':'Đã lưu';
   if(phase==='denied')return <main className="authoring-shell stack" id="main"><h1>Không thể truy cập bản nháp</h1><p role="alert" className="error">{error}</p><button onClick={onBack}>‹ Về danh sách bản nháp</button><button onClick={onLogout}>Đăng xuất</button></main>;
   return <main className="authoring-shell stack" id="main">
@@ -222,7 +229,8 @@ function DraftEditor({token,room,initial,onBack,onClone,onLogout}:{token:string;
         {current&&<><label htmlFor="slide-template">Template</label><select id="slide-template" value={current.template} disabled={!canEdit} onChange={e=>editSlide(current.key,{template:e.target.value as Template})}>{Object.entries(labels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>
           <label htmlFor="slide-notes">Speaker notes · Riêng tư</label><textarea id="slide-notes" rows={5} value={current.speakerNotes} disabled={!canEdit} onChange={e=>editSlide(current.key,{speakerNotes:e.target.value})}/><p className="small muted">{scalarLength(current.speakerNotes)}/8.000 ký tự</p></>}
         {!approved&&<><div className="line"/><h2>Dán nội dung</h2><label htmlFor="authoring-paste">Văn bản (mỗi slide cách nhau bằng --- trên một dòng)</label><textarea id="authoring-paste" rows={5} value={paste} disabled={!canEdit} onChange={e=>{setPaste(e.target.value);setPasteError('');}} placeholder={'Tiêu đề\nNội dung\n---\nTiêu đề tiếp theo'}/><p className="muted small">{scalarLength(paste)}/40.000 ký tự</p>{pasteError&&<p role="alert" className="error">{pasteError}</p>}<button disabled={!canEdit||!paste.trim()} onClick={applyPaste}>Thêm slide từ văn bản</button></>}
-        <div className="line"/><h2>AI & nhập PPTX</h2><p className="muted small">Chưa khả dụng trong F002-04. Không gửi nội dung đến AI hoặc tải file.</p>
+        <div className="line"/><h2>AI & nhập PPTX</h2><p className="muted small">AI chưa khả dụng. {pptxEnabled?'PPTX nhập văn bản và notes riêng tư.':'PPTX chưa khả dụng.'}</p>
+        {pptxEnabled&&!approved&&<button data-testid="open-pptx-import" disabled={busy||unsaved||!online||phase!=='ready'||!!paste.trim()||!!confirm||mustCatalog} onClick={()=>{if(lock.current)return;lock.current=true;setPhase('action');setImportOpen(true);}}>Nhập PPTX</button>}
         {!approved&&<button className="danger-button" disabled={busy||unsaved||!online||phase!=='ready'||!!paste.trim()||!!confirm} onClick={()=>setConfirm('delete')}>Xóa bản nháp</button>}
       </aside>
     </div>

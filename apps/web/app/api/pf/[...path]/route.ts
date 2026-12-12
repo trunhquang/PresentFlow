@@ -10,6 +10,10 @@ const postRoutes=new RegExp('^(v1/join|v1/rooms|v1/rooms/'+uuid+'/sessions|'+ses
 const authoringList=new RegExp('^v1/rooms/'+uuid+'/decks$');
 const authoringDraft=new RegExp('^v1/drafts/'+uuid+'$');
 const authoringAction=new RegExp('^v1/drafts/'+uuid+'/(approve|clone)$');
+const importPath=new RegExp('^v1/drafts/'+uuid+'/import-jobs$');
+const importApply=new RegExp('^v1/drafts/'+uuid+'/import-jobs/apply$');
+const pptxMime='application/vnd.openxmlformats-officedocument.presentationml.presentation';
+let uploadActive=false;
 const uuidOnly=new RegExp('^'+uuid+'$');
 const error=(status:number,code:string)=>Response.json({code,message:code},{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 function origin(){
@@ -36,7 +40,10 @@ type Context={params:Promise<{path:string[]}>};
 async function bridge(request:Request,context:Context){
   const path=(await context.params).path.join('/');
   const get=request.method==='GET',put=request.method==='PUT',del=request.method==='DELETE';
-  const authoring=process.env.PF_WEB_AUTHORING_ENABLED==='true'&&(
+  const imports=process.env.PF_WEB_AUTHORING_ENABLED==='true'&&process.env.PF_WEB_IMPORT_ENABLED==='true'&&(
+    (importPath.test(path)&&(get||del||request.method==='POST'))||(importApply.test(path)&&request.method==='POST'));
+  const upload=imports&&importPath.test(path)&&request.method==='POST';
+  const authoring=imports||process.env.PF_WEB_AUTHORING_ENABLED==='true'&&(
     (get&&(authoringList.test(path)||authoringDraft.test(path)))||
     (put&&authoringDraft.test(path))||(del&&authoringDraft.test(path))||
     (request.method==='POST'&&(authoringList.test(path)||authoringAction.test(path))));
@@ -55,6 +62,27 @@ async function bridge(request:Request,context:Context){
   const headers:Record<string,string>={};
   if(authorization)headers.Authorization=authorization;
   let payload:Uint8Array|undefined;
+  if(upload){
+    if(request.headers.get('content-type')!==pptxMime||request.headers.has('content-encoding'))return error(415,'UNSUPPORTED_MEDIA_TYPE');
+    const version=request.headers.get('x-pf-draft-version')??'';
+    if(!/^[1-9][0-9]{0,9}$/.test(version)||Number(version)>2147483647)return error(422,'INVALID_INPUT');
+    const length=request.headers.get('content-length');
+    if(length!==null&&(!/^\d+$/.test(length)||Number(length)>20*1024*1024))return error(413,'PAYLOAD_TOO_LARGE');
+    if(uploadActive)return error(429,'IMPORT_BUSY');
+    uploadActive=true;
+    try{
+      // Authorize against the fixed upstream before buffering a large file.
+      const pre=await fetch(origin()+'/'+path,{headers,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
+      if(!pre.ok){await pre.body?.cancel();return error(pre.status===401||pre.status===403||pre.status===404?pre.status:503,pre.status===401?'UNAUTHORIZED':pre.status===403?'FORBIDDEN':pre.status===404?'NOT_FOUND':'SERVICE_UNAVAILABLE');}
+      await pre.body?.cancel();
+      payload=await body(request,20*1024*1024);
+      if(!payload.length)return error(422,'INVALID_INPUT');
+      const upstream=await fetch(origin()+'/'+path,{method:'POST',headers:{...headers,'Content-Type':pptxMime,'X-PF-Draft-Version':version},body:payload as BodyInit,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(50000)});
+      if(!/^application\/json(?:;|$)/i.test(upstream.headers.get('content-type')??'')){await upstream.body?.cancel();return error(503,'SERVICE_UNAVAILABLE');}
+      return new Response(upstream.body,{status:upstream.status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
+    }catch(e){return error(e instanceof Error&&e.message==='Too large'?413:503,e instanceof Error&&e.message==='Too large'?'PAYLOAD_TOO_LARGE':'SERVICE_UNAVAILABLE');}
+    finally{uploadActive=false;}
+  }
   if(!get){
     if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')??''))return authoring?error(415,'UNSUPPORTED_MEDIA_TYPE'):error(422,'INVALID_INPUT');
     try{payload=await body(request,authoring?(put?12*1024*1024:65536):(put?640*1024:65536));}catch{return authoring?error(413,'PAYLOAD_TOO_LARGE'):error(422,'INVALID_INPUT');}
@@ -62,7 +90,7 @@ async function bridge(request:Request,context:Context){
   }
   try{
     const upstream=await fetch(origin()+'/'+path+suffix,{method:request.method,headers,body:payload as BodyInit|undefined,
-      cache:'no-store',redirect:'error',signal:AbortSignal.timeout(authoring?30000:10000)});
+      cache:'no-store',redirect:'error',signal:AbortSignal.timeout(imports?30000:authoring?30000:10000)});
     if(authoring&&del&&upstream.status===204){
       await upstream.body?.cancel();
       return new Response(null,{status:204,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
