@@ -33,11 +33,13 @@ export function registerAuthoringRoutes(app:FastifyInstance,service:AuthoringSer
     }
   });
   app.setErrorHandler((error,_request,reply)=>{
+    const candidate=typeof error==='object'&&error!==null?error:{};
+    const status='statusCode' in candidate?candidate.statusCode:undefined;
     let e:AuthError;
     if(error instanceof AuthError)e=error;
-    else if(error.statusCode===413)e=new AuthError(413,'PAYLOAD_TOO_LARGE');
-    else if(error.statusCode===415)e=new AuthError(415,'UNSUPPORTED_MEDIA_TYPE');
-    else if(error.statusCode===400||error.validation)e=invalid();
+    else if(status===413)e=new AuthError(413,'PAYLOAD_TOO_LARGE');
+    else if(status===415)e=new AuthError(415,'UNSUPPORTED_MEDIA_TYPE');
+    else if(status===400||('validation' in candidate&&Boolean(candidate.validation)))e=invalid();
     else e=new AuthError(503,'SERVICE_UNAVAILABLE');
     if(e.status===401)reply.header('WWW-Authenticate','Bearer');
     return reply.header('Cache-Control','no-store').code(e.status).send({code:e.code,message:e.code});
