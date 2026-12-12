@@ -433,8 +433,12 @@ Future<void> nativeAuthoring(WidgetTester t,Map<String,dynamic> data,PresentFlow
     // requires a separate manual/device acceptance; never claim it here.
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     var chosen=base64Decode(data['pptxEducation'] as String);
+    // Flutter turns failures inside a channel handler into PlatformExceptions.
+    // Check the invocation after the gesture, outside the guarded tap callback.
+    final pickerCalls=<String>[];
     messenger.setMockMethodCallHandler(pptxPickerChannel,(call)async{
-      expect(call.method,'pickPptx');return chosen;
+      pickerCalls.add(call.method);
+      return chosen;
     });
     final passedImports=<String>[];
     void markImport(String id){passedImports.add(id);print('PF_NATIVE_PPTX_CASE_PASS '+id);}
@@ -442,8 +446,15 @@ Future<void> nativeAuthoring(WidgetTester t,Map<String,dynamic> data,PresentFlow
       await outline();await tap(t,key('open-pptx-import'),'open private import');
       await seen(t,key('pptx-pick'),'import file selection');
     }
+    Future<void> selectFile(String label)async{
+      pickerCalls.clear();
+      await tap(t,key('pptx-pick'),label);
+      expect(pickerCalls,['pickPptx']);
+      await seen(t,find.text('Đã chọn tệp · ${chosen.length} bytes'),'selected PPTX byte count');
+      expect(t.widget<FilledButton>(key('pptx-upload')).onPressed,isNotNull);
+    }
     Future<void> upload()async{
-      await tap(t,key('pptx-pick'),'select synthetic file via picker seam');
+      await selectFile('select synthetic file via picker seam');
       await tap(t,key('pptx-upload'),'upload real PPTX');
       await waitFor(t,()=>key('pptx-preview').evaluate().isNotEmpty,'real parser review',seconds:65);
     }
@@ -496,7 +507,7 @@ Future<void> nativeAuthoring(WidgetTester t,Map<String,dynamic> data,PresentFlow
 
       chosen=base64Decode('bm90IGEgcHB0eA==');
       await openImport();
-      await tap(t,key('pptx-pick'),'select malformed synthetic PPTX');
+      await selectFile('select malformed synthetic PPTX');
       await tap(t,key('pptx-upload'),'reject malformed actual bytes');
       await seen(t,find.textContaining('PPTX_INVALID_ZIP'),'stable parser rejection');
       await shot(t,'pptx-native-04-rejected');
