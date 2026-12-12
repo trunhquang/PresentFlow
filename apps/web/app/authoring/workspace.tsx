@@ -72,7 +72,9 @@ function DraftEditor({token,room,initial,onBack,onClone,onLogout}:{token:string;
   const [model,setModel]=useState(()=>fresh(initial));
   const latest=useRef(model),lock=useRef(false),alive=useRef(true);
   const [selected,setSelected]=useState(initial.slides[0]?.slideId??'');
-  const [phase,setPhase]=useState<Phase>('ready');
+  const [phase,renderPhase]=useState<Phase>('ready');
+  const phaseRef=useRef<Phase>('ready');
+  const setPhase=useCallback((p:Phase)=>{phaseRef.current=p;renderPhase(p);},[]);
   const [online,setOnline]=useState(typeof navigator==='undefined'||navigator.onLine);
   const [error,setError]=useState('');
   const [remote,setRemote]=useState<Draft|null>(null);
@@ -111,17 +113,17 @@ function DraftEditor({token,room,initial,onBack,onClone,onLogout}:{token:string;
     setError(message(e)+(uncertain(e)?' Chưa rõ máy chủ đã lưu hay chưa. Kiểm tra phiên bản trước khi thử lại.':''));
     setPhase(denied(e)?'denied':'paused');
     setConfirm(null);
-  },[]);
+  },[setPhase]);
   const save=useCallback(async()=>{
     const sent=latest.current;
-    if(lock.current||!navigator.onLine||!dirty(sent)||sent.base.approvedAt||!valid(sent.title,sent.slides))return;
+    if(lock.current||!['ready','manual'].includes(phaseRef.current)||!navigator.onLine||!dirty(sent)||sent.base.approvedAt||!valid(sent.title,sent.slides))return;
     lock.current=true;setPhase('saving');setError('');
     try{
       const d=await putDraft(token,sent);if(!alive.current)return;
       change(acknowledge(sent,latest.current,d));setPhase('ready');
     }catch(e){fail(e);}
     finally{lock.current=false;}
-  },[token,change,fail]);
+  },[token,change,fail,setPhase]);
   useEffect(()=>{
     if(!canSave||phase!=='ready')return;
     const timer=window.setTimeout(()=>void save(),900);

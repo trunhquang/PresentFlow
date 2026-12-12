@@ -52,7 +52,7 @@ async function bridge(request:Request,context:Context){
   if(authorization)headers.Authorization=authorization;
   let payload:Uint8Array|undefined;
   if(!get){
-    if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')??''))return error(422,'INVALID_INPUT');
+    if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')??''))return authoring?error(415,'UNSUPPORTED_MEDIA_TYPE'):error(422,'INVALID_INPUT');
     try{payload=await body(request,authoring?(put?12*1024*1024:65536):(put?640*1024:65536));}catch{return authoring?error(413,'PAYLOAD_TOO_LARGE'):error(422,'INVALID_INPUT');}
     headers['Content-Type']='application/json';
   }
