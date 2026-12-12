@@ -58,17 +58,19 @@ class _CatalogState extends State<AuthoringCatalog>{
   Future<void> _open({String? id})async{
     if(_busy||!_ready||_blocked||!widget.identity.usable||id==null&&!draftTitleValid(_title.text))return;
     setState((){_busy=true;_error='';});
+    var returned=false;
     try{
       final d=id==null?await widget.api.createDraft(widget.identity,widget.room.id,_title.text):await widget.api.draft(widget.identity,widget.room.id,id);
       if(!mounted||!widget.identity.usable||_blocked)return;
       if(id==null)_title.clear();
       await Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>DraftEditor(api:widget.api,identity:widget.identity,initial:d)));
+      returned=true;
     }catch(e){if(mounted)_failure(e,creation:id==null);}
     finally{if(mounted)setState(()=>_busy=false);}
-    if(mounted&&!_blocked&&widget.identity.usable)await _load();
+    if(returned&&mounted&&!_blocked&&widget.identity.usable)await _load();
   }
-  @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:const Text('Soạn bài trình chiếu'),leading:BackButton(onPressed:_busy?null:()=>Navigator.of(context).pop())),
+  @override Widget build(BuildContext context)=>PopScope(canPop:!_busy,child:Scaffold(
+    appBar:AppBar(title:const Text('Soạn bài trình chiếu'),leading:BackButton(onPressed:_busy?(){}:()=>Navigator.of(context).pop())),
     body:SafeArea(child:boundedScroll([
       if(_blocked||!widget.identity.usable)...[notice('Không thể truy cập danh sách.',error:true)]
       else ...[
@@ -86,7 +88,7 @@ class _CatalogState extends State<AuthoringCatalog>{
       ],
       if(_busy)const LinearProgressIndicator(),
       if(_error.isNotEmpty)notice(_error,error:true),
-    ],key:'authoring-catalog-scroll')));
+    ],key:'authoring-catalog-scroll'))));
 }
 
 enum _Phase{ready,saving,checking,paused,manual,conflict,action,denied}
@@ -108,7 +110,7 @@ class _EditorState extends State<DraftEditor> with WidgetsBindingObserver{
   int _tab=0;
   bool _allowPop=false,_background=false,_catalogRequired=false,_dialog=false;
   bool get _busy=>[_Phase.saving,_Phase.checking,_Phase.action].contains(_phase);
-  bool get _editable=>!_model.base.meta.approved&&_phase!=_Phase.denied&&_phase!=_Phase.action&&!_catalogRequired&&!_dialog&&widget.identity.usable;
+  bool get _editable=>!_model.base.meta.approved&&_phase!=_Phase.denied&&_phase!=_Phase.action&&_phase!=_Phase.checking&&!_catalogRequired&&!_dialog&&widget.identity.usable;
   bool get _canSave=>_editable&&_model.dirty&&_model.valid&&!_background&&[_Phase.ready,_Phase.manual].contains(_phase);
   bool get _canApprove=>_editable&&!_model.dirty&&_model.valid&&_phase==_Phase.ready&&_paste.text.trim().isEmpty&&!_background;
   int get _index=>_model.slides.indexWhere((s)=>s.key==_selected);
@@ -203,7 +205,7 @@ class _EditorState extends State<DraftEditor> with WidgetsBindingObserver{
       if(_model.dirty&&(d.meta.version!=m.version||d.meta.approved!=m.approved)){
         setState((){_remote=d;_phase=_Phase.conflict;_error='Xung đột phiên bản. Không tự ghi đè.';});
       }else if(_model.dirty){setState((){_remote=null;_phase=_Phase.manual;_error='Đã kiểm tra phiên bản. Bấm Lưu nháp để thử lại.';});}
-      else{_reset(d);}
+      else{final pendingPaste=_paste.text;_reset(d);if(pendingPaste.isNotEmpty)setState(()=>_paste.text=pendingPaste);}
     }catch(e){_fail(e);}
   }
   Future<bool> _ask(String title,String detail,String action)async{

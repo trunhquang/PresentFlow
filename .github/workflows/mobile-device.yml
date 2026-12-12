@@ -501,7 +501,7 @@ jobs:
           retention-days: 14
 
   android-acceptance-matrix:
-    name: Verify legacy and multi-client screenshot and manifest matrix
+    name: Verify legacy, multi-client and native authoring evidence matrix
     runs-on: ubuntu-24.04
     needs: android-emulator
     if: github.event_name != 'workflow_dispatch' || !inputs.input_only
@@ -518,6 +518,14 @@ jobs:
         with:
           name: android-device-tablet-evidence
           path: device-matrix/tablet
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-input-phone-diagnostics
+          path: device-matrix/input-phone
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-input-tablet-diagnostics
+          path: device-matrix/input-tablet
       - name: Verify exact-checkout acceptance and actual PNG hashes
         run: python3 apps/mobile/tool/ci/verify-device-matrix.py device-matrix
       - uses: actions/upload-artifact@v4

@@ -38,9 +38,10 @@ void main(){
   testWidgets('phone and tablet layout, text scale 2 and keyboard-safe save', (t)async{
     final api=AuthoringFixtureApi();final id=await api.authenticateTeacher('teacher.test.token');
     try{
-      for(final width in [390.0,800.0]){
-        await t.binding.setSurfaceSize(Size(width,900));
-        await t.pumpWidget(MaterialApp(home:MediaQuery(data:MediaQueryData(size:Size(width,900),textScaler:TextScaler.linear(2)),child:DraftEditor(key:ValueKey(width),api:api,identity:id,initial:api.current))));
+      for(final size in [const Size(390,844),const Size(800,960),const Size(844,390)]){
+        final width=size.width;
+        await t.binding.setSurfaceSize(size);
+        await t.pumpWidget(MaterialApp(home:MediaQuery(data:MediaQueryData(size:size,textScaler:TextScaler.linear(2)),child:DraftEditor(key:ValueKey(width),api:api,identity:id,initial:api.current))));
         await t.pump();
         expect(find.byKey(ValueKey(width>=768?'author-wide':'author-compact')),findsOneWidget);
         if(width<768){await t.tap(find.byKey(const ValueKey('author-edit-tab')));await t.pump();}

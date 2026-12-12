@@ -1,6 +1,6 @@
 # F002-04 — Web Slide Editor (R01, R08; partial T01/T14, R25 regression)
 
-Status: production Next.js UI implementation submitted; pending exact-head CI and visual review. F002-01 user approved design in PR21. F002-03 accepted and merged PR23; [API closure](draft-api.md). This task adds actual Web authoring, not a prototype or fake AI. Native Flutter authoring, real PPTX/AI jobs and full T01/T14 remain future tasks.
+Status: accepted and merged in production Web manual authoring scope via PR24. F002-01 user approved design in PR21. F002-03 accepted and merged PR23; [API closure](draft-api.md). This task adds actual Web authoring, not a prototype or fake AI. Native Flutter authoring, real PPTX/AI jobs and full T01/T14 remain future tasks.
 
 ## Architecture and entry
 - Keep existing verified presenter sign-in, token in memory only. From owned room, **Soạn slide** opens private revision catalog and editor in same authenticated workspace. No token in query, storage, screenshots or logs. UI and bridge enabled only when Next server PF_WEB_AUTHORING_ENABLED=true; backend ENABLE_AUTHORING_API=true and ENABLE_ROOM_SESSION_API=true required. Defaults false. No new migration.
@@ -30,3 +30,13 @@ Real Next production build + actual Fastify + disposable PostgreSQL + signed tes
 | WE-10 | Versioned delete and return, new approved revision selectable in original workspace, TicketBox education manual/paste, logout clears private UI/no browser storage |
 
 Evidence required: WE-01..10, exact checkout, 13 named screenshots (catalog/empty/manual, five responsive widths, conflict/offline/approved/clone/education), PNG dimensions/length/SHA256, two contexts, pinned/live and local retention flags, bridge allowed/denied counts. CI verifier checks manifest and actual bytes; review screenshots before any visual quality claim. Existing Foundation AS/AC/TX/SEC + F001 web/native/IME/recovery/50 PNG and 9 device manifests remain mandatory. No tests executed in the authoring chat; GitHub Actions executes on new head. Do not mark F002-04 complete until actual evidence and review/merge.
+
+## F002-04 closure — 2026-12-12
+F002-04 accepted in production Web manual/paste authoring scope; PR24 merged 774809cb53e88d5900c6baa4d9cb1f3b295b336a. Exact head 3d51d1a85388c363a658731bfe9811e3a181d424 / tested checkout 9b41c1ea7bdd04f8bea0a58bd3d8c88d447bf282, [Foundation 48954457624](https://github.com/trunhquang/PresentFlow/actions/runs/48954457624) 4/4 and [Android 48954457630](https://github.com/trunhquang/PresentFlow/actions/runs/48954457630) 6/6, both attempt 1; [acceptance comment](https://github.com/trunhquang/PresentFlow/pull/24#issuecomment-7649091346). WE-01–10 real Chromium/Next/Fastify/PostgreSQL, two contexts, 5 widths, no horizontal overflow, real conflict/offline/lost-ack/rebase, 4 allowed/10 denied bridge checks, pinned session, education/workshop. All 13 Web PNGs visually reviewed; eight ZIPs independently checked CRC and checkout, 63 total required PNGs decoded/hash/dimension checked and 14 acceptance manifests. Artifact IDs: Web 16608311946, Phone 16609011859, Tablet 16609220170, matrix 16609006908, draft API 16608711577, schema 16608860580, TX 16608796313, SEC 16608611790. 116+13 API tests, no fail/skip, zero unauthorized asset reads. Main after PR23 also 10/10 PASS. RK-06 20 HTTP checks and both controlled mapping losses recovered, 110/110 watchdog polls, no spontaneous incident, no driver retry. No public deployment, AI, PPTX, physical device or native authoring claim.
+
+### Open UI/UX follow-up (P2, non-blocking in accepted scope)
+- WEB-UX-01: 375px full-page evidence height ~2319px; shorten mobile editor scrolling with dedicated modes.
+- WEB-UX-02: evaluate persistent save status and primary actions on narrow screens.
+- WEB-UX-03: verify long content and 200% zoom; test real screen-reader navigation and keyboard traversal, record defects separately. Current responsive checks are not a complete WCAG audit.
+
+Native implementation follows the approved wireflow and incorporates separate compact modes and persistent save controls without changing the merged Web code. See [native editor](native-slide-editor.md).
