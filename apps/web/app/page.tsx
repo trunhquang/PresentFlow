@@ -1,2 +1,3 @@
 import TeacherApp from './teacher';
-export default function Home(){return <TeacherApp/>;}
+export const dynamic='force-dynamic';
+export default function Home(){return <TeacherApp enableAuthoring={process.env.PF_WEB_AUTHORING_ENABLED==='true'}/>;}

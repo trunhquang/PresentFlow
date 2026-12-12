@@ -12,7 +12,7 @@ export class ApiError extends Error{
   constructor(readonly status:number,readonly code:string){super(code);}
 }
 const root='/api/pf/v1';
-export async function response(token:string,path:string,payload?:unknown,signal?:AbortSignal,method?:'PUT'){
+export async function response(token:string,path:string,payload?:unknown,signal?:AbortSignal,method?:'PUT'|'DELETE'){
   let result:Response;
   try{
     result=await fetch(root+path,{method:method??(payload===undefined?'GET':'POST'),headers:{...(token?{Authorization:'Bearer '+token}:{}),...(payload===undefined?{}:{'Content-Type':'application/json'})},
@@ -24,7 +24,7 @@ export async function response(token:string,path:string,payload?:unknown,signal?
   }
   return result;
 }
-export async function api<T>(token:string,path:string,payload?:unknown,signal?:AbortSignal,method?:'PUT'):Promise<T>{
+export async function api<T>(token:string,path:string,payload?:unknown,signal?:AbortSignal,method?:'PUT'|'DELETE'):Promise<T>{
   const r=await response(token,path,payload,signal,method);
   try{return await r.json() as T;}catch{throw new ApiError(503,'INVALID_RESPONSE');}
 }

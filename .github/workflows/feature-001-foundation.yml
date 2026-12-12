@@ -204,7 +204,7 @@ jobs:
 
   web-presenter-e2e:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 22
     services:
       postgres:
         image: postgres:17-alpine
@@ -224,6 +224,9 @@ jobs:
       PF_API_ORIGIN: http://127.0.0.1:3101
       PF_SOCKET_ORIGIN: http://127.0.0.1:3101
       NEXT_TELEMETRY_DISABLED: '1'
+      PF_AUTHORING_CI: 'true'
+      PF_WEB_AUTHORING_ENABLED: 'true'
+      PF_WEB_AUTHORING_CHECKOUT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -243,6 +246,7 @@ jobs:
           export PF_E2E_EVIDENCE="$GITHUB_WORKSPACE/apps/web/evidence"
           export PF_PARTICIPANT_EVIDENCE="$GITHUB_WORKSPACE/apps/web/evidence-participant"
           export PF_NOTES_EVIDENCE="$GITHUB_WORKSPACE/apps/web/evidence-notes"
+          export PF_WEB_AUTHORING_EVIDENCE="$GITHUB_WORKSPACE/apps/web/evidence-authoring"
           node apps/api/test-support/presenter-ci.mjs > "$RUNNER_TEMP/pf-api.log" 2>&1 &
           API_PID=$!
           (cd apps/web && npm start -- --hostname 127.0.0.1 --port 3100) > "$RUNNER_TEMP/pf-web.log" 2>&1 &
@@ -257,6 +261,8 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/pf-browser/node_modules" node apps/web/test/presenter.e2e.cjs
           NODE_PATH="$RUNNER_TEMP/pf-browser/node_modules" node apps/web/test/participant.e2e.cjs
           NODE_PATH="$RUNNER_TEMP/pf-browser/node_modules" node apps/web/test/notes-materials.e2e.cjs
+          NODE_PATH="$RUNNER_TEMP/pf-browser/node_modules" node apps/web/test/authoring.e2e.cjs
+          node apps/web/test/verify-authoring-evidence.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -272,3 +278,10 @@ jobs:
         with:
           name: web-notes-materials-screenshots
           path: apps/web/evidence-notes/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f002-04-web-authoring-evidence
+          path: apps/web/evidence-authoring/
+          if-no-files-found: error
+          retention-days: 14

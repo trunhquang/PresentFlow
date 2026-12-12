@@ -2,6 +2,7 @@
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
 import {api,ApiError,denied,explain,sessionPath,type Workspace,type Start,type Presenter,type Snapshot,type Command,type End,type LiveSession} from './api';
 import {SlideStage} from './slide-stage';
+import {AuthoringWorkspace} from './authoring/workspace';
 
 type Invite={code:string;expiresAt:string};
 type Pending={kind:'move';body:Command}|{kind:'end';body:End};
@@ -9,7 +10,7 @@ type SyncState='loading'|'ready'|'offline'|'denied'|'ended';
 type Active={sessionId:string;title:string;roomName:string;invite?:Invite};
 const empty:Workspace={rooms:[],revisions:[],sessions:[],limited:false};
 
-export default function TeacherApp(){
+export default function TeacherApp({enableAuthoring=false}:{enableAuthoring?:boolean}){
   const [token,setToken]=useState('');
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -27,7 +28,7 @@ export default function TeacherApp(){
     }catch(e){setError(explain(e));}
     finally{attempt.current=false;setBusy(false);}
   }
-  if(token)return <WorkspaceView token={token} logout={()=>{setToken('');setError('');}}/>;
+  if(token)return <WorkspaceView enableAuthoring={enableAuthoring} token={token} logout={()=>{setToken('');setError('');}}/>;
   return <main className="signin" id="main">
     <Brand/>
     <section className="panel login-card">
@@ -46,7 +47,8 @@ export default function TeacherApp(){
   </main>;
 }
 function Brand(){return <div className="brand"><span className="mark" aria-hidden="true">PF</span><div><strong>PresentFlow</strong><small>FOCUS PRESENTATION</small></div></div>;}
-function WorkspaceView({token,logout}:{token:string;logout:()=>void}){
+function WorkspaceView({token,logout,enableAuthoring}:{token:string;logout:()=>void;enableAuthoring:boolean}){
+  const [authoringRoom,setAuthoringRoom]=useState<{roomId:string;name:string}|null>(null);
   const [data,setData]=useState<Workspace>(empty);
   const [roomId,setRoomId]=useState('');
   const [revision,setRevision]=useState('');
@@ -96,6 +98,7 @@ function WorkspaceView({token,logout}:{token:string;logout:()=>void}){
     finally{guard.current=false;setBusy(false);}
   }
   function back(){setActive(null);void reload();}
+  if(authoringRoom)return <AuthoringWorkspace token={token} room={authoringRoom} onExit={()=>{setAuthoringRoom(null);void reload(authoringRoom.roomId);}} onLogout={logout}/>;
   return <div className="workspace">
     <a className="skip" href="#main">Bỏ qua điều hướng</a>
     <aside className="sidebar"><Brand/><nav aria-label="Không gian người trình bày">
@@ -119,6 +122,7 @@ function WorkspaceView({token,logout}:{token:string;logout:()=>void}){
           {data.rooms.length===0?<p className="muted">Chưa có phòng được cấp quyền.</p>:<div className="room-list">{data.rooms.map(r=><button key={r.roomId} aria-pressed={r.roomId===roomId} disabled={!usable} onClick={()=>{setRoomId(r.roomId);setRevision('');}}>{r.name}<span aria-hidden="true">›</span></button>)}</div>}
         </section>
         <div className="stack"><section className="panel stack"><div className="row"><h2>{room?.name??'Chọn phòng'}</h2><span className="pill">Bài trình chiếu</span></div>
+          {enableAuthoring&&room&&<button className="primary" disabled={!usable} onClick={()=>setAuthoringRoom(room)}>Soạn slide</button>}
           {revisions.length===0?<p className="muted">Chưa có bản bài trình chiếu đã duyệt trong phòng. Tạo/import và phê duyệt nội dung thuộc Feature 002; hiện cần dữ liệu đã duyệt được cấp từ máy chủ.</p>:<><label htmlFor="revision">Chọn bản bài trình chiếu</label><select id="revision" value={selectedRevision?.revisionId??''} onChange={e=>setRevision(e.target.value)} disabled={!usable}><option value="">Chọn bài trình chiếu…</option>{revisions.map(r=><option key={r.revisionId} value={r.revisionId}>{r.title} — v{r.revision}</option>)}</select><button className="primary" disabled={!usable||!selectedRevision} onClick={()=>void start()}>Bắt đầu trình chiếu</button></>}
         </section><section className="panel stack"><h2>Phiên đang hoạt động</h2>
           {sessions.length===0?<p className="muted">Chưa có phiên đang mở trong phòng này.</p>:sessions.map(s=><div className="session-row" key={s.sessionId}><div><strong>{s.title}</strong><div className="small muted">Đang mở</div></div><button disabled={!usable} onClick={()=>resume(s)}>Tiếp tục phiên</button></div>)}

@@ -49,3 +49,40 @@
 .material-text{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;max-height:50vh;overflow:auto;margin:0;padding:12px;background:white;border-radius:6px}
 .material-download{display:inline-flex;align-items:center;min-height:44px;align-self:start}
 @media(max-width:800px){.note-editor textarea{font-size:16px;scroll-margin-top:120px}.note-editor .actions button{min-height:44px}}
+
+/* F002-04 Focus Presentation authoring: private editor, adaptive grid. */
+.authoring-shell{max-width:1600px;margin:0 auto;padding:clamp(12px,2.8vw,36px);min-width:0}
+.authoring-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;min-width:0}
+.authoring-top>div{min-width:0}
+.authoring-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.authoring-actions button{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+.authoring-shell input,.authoring-shell textarea,.authoring-shell select{width:100%;min-width:0}
+.authoring-shell textarea{font:inherit;line-height:1.55;padding:12px;border:1px solid var(--border);border-radius:8px;resize:vertical;color:inherit;overflow-wrap:anywhere}
+.authoring-shell textarea:focus-visible{outline:3px solid var(--action);outline-offset:3px}
+.authoring-shell .panel{padding:clamp(12px,1.5vw,20px)}
+.authoring-grid{display:grid;grid-template-columns:minmax(174px,1fr) minmax(0,2.7fr) minmax(220px,1.25fr);gap:16px;align-items:start;min-width:0}
+.authoring-sources{display:flex;flex-wrap:wrap;gap:10px;font-size:13px}
+.authoring-sources span{padding:8px;border:1px solid var(--border);border-radius:8px}
+.authoring-list-row{display:flex;gap:12px;justify-content:space-between;align-items:center;border-top:1px solid var(--border);padding-top:12px}
+.authoring-list-row>div{min-width:0;overflow-wrap:anywhere}
+.authoring-slide-list{display:grid;gap:8px;max-height:60vh;overflow:auto;padding:4px;min-width:0}
+.authoring-slide-list button{display:flex;align-items:center;gap:10px;text-align:left;min-width:0;width:100%;overflow-wrap:anywhere}
+.authoring-slide-list button>span:last-child{min-width:0;overflow-wrap:anywhere}
+.authoring-slide-list small{display:block;font-size:11px;color:var(--muted)}
+.authoring-slide-list [aria-pressed=true]{border-color:var(--action);background:#e9efff;color:var(--hover)}
+.authoring-thumb{display:grid;place-items:center;flex:none;width:42px;aspect-ratio:16/9;border-radius:4px;background:var(--stage);color:white;font-size:13px}
+.authoring-stage{aspect-ratio:16/9;background:var(--stage);color:#fff;border-radius:9px;display:flex;flex-direction:column;justify-content:center;gap:clamp(6px,1vw,14px);padding:clamp(12px,3vw,36px);min-width:0;min-height:0;overflow:hidden}
+.authoring-stage-label{font-size:11px;font-weight:700;letter-spacing:.08em;color:#a9c5ff}
+.authoring-stage h3{font-size:clamp(18px,2.4vw,34px);line-height:1.2;overflow-wrap:anywhere;overflow:auto;min-height:0;flex:0 1 auto;max-height:42%}
+.authoring-stage-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;font-size:clamp(12px,1.4vw,18px);color:#dbe5f7;overflow:auto;min-height:0}
+.authoring-stage.template-title{text-align:center;align-items:center}
+.authoring-stage.template-quiz .authoring-stage-label{color:#f8d48b}
+.authoring-stage small{font-size:11px;color:#dbe5f7}
+.authoring-empty{display:grid;place-items:center;min-height:180px;background:#f5f7fa;border:1px dashed var(--border);border-radius:9px;padding:16px;text-align:center}
+.authoring-confirm,.authoring-conflict{background:#fff8f2;border:1px solid #e0b0ab;padding:16px;border-radius:9px}
+.authoring-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.authoring-version{border:1px solid var(--border);border-radius:8px;padding:12px;background:white;max-height:50vh;overflow:auto;overflow-wrap:anywhere}
+.authoring-version p,.authoring-version small{white-space:pre-wrap;overflow-wrap:anywhere}
+.authoring-version>div{border-top:1px solid var(--border);padding-top:10px}
+@media(max-width:1050px){.authoring-grid{grid-template-columns:minmax(180px,1fr) minmax(0,2.5fr)}.authoring-inspector{grid-column:1/-1}}
+@media(max-width:680px){.authoring-grid,.authoring-compare{grid-template-columns:minmax(0,1fr)}.authoring-inspector{grid-column:auto}.authoring-slide-list{max-height:220px}.authoring-shell textarea,.authoring-shell input,.authoring-shell select{font-size:16px}.authoring-top .authoring-actions{width:100%}.authoring-stage{padding:14px;gap:6px}.authoring-stage h3{font-size:clamp(16px,5vw,24px)}}

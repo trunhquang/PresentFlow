@@ -1,0 +1,32 @@
+# F002-04 — Web Slide Editor (R01, R08; partial T01/T14, R25 regression)
+
+Status: production Next.js UI implementation submitted; pending exact-head CI and visual review. F002-01 user approved design in PR21. F002-03 accepted and merged PR23; [API closure](draft-api.md). This task adds actual Web authoring, not a prototype or fake AI. Native Flutter authoring, real PPTX/AI jobs and full T01/T14 remain future tasks.
+
+## Architecture and entry
+- Keep existing verified presenter sign-in, token in memory only. From owned room, **Soạn slide** opens private revision catalog and editor in same authenticated workspace. No token in query, storage, screenshots or logs. UI and bridge enabled only when Next server PF_WEB_AUTHORING_ENABLED=true; backend ENABLE_AUTHORING_API=true and ENABLE_ROOM_SESSION_API=true required. Defaults false. No new migration.
+- Same-origin bridge allowlists exact 7 authoring routes, UUID segments, optional single UUID cursor only on list GET, DELETE 204 handling, route-only 12 MiB PUT limit, all other original limits and no-store retained. Backend still checks entitlement/owner; browser is not an authorization boundary. Bridge checks token syntax before buffering; trusted deployment must enforce actual authentication/rate/concurrency/body limits upstream of this buffering, no claim of public DoS protection.
+- Layout follows approved Focus Presentation S04/S05: catalog, outline, 16:9 text preview and fields, property/notes inspector. Three columns desktop, two at narrower widths, stacked phone. Accessible names, focus and 44px existing controls; test five widths, no full WCAG claim. Long content scrolls inside preview. Title/content/quiz-placeholder render in editor only, no quiz execution or rich PowerPoint layout fidelity. Existing live DTO/renderer unchanged.
+- Manual add/edit/remove/reorder, stable slide keys, 1..60 slides for save/approve; server-generated IDs. Paste text <=40,000 Unicode scalars, delimiter --- on its own line; first line title, remaining body, append to current slides, trim outer whitespace, no truncation of over-limit data. Body/notes <=8,000, title <=200; explicit errors, validation on server. AI/PPTX visible as unavailable, no upload or provider calls.
+
+## Save, conflicts and approval
+- Debounce valid dirty state 900ms; one mutation in flight. Track local edit epoch and exact sent client keys. Validate returned scope/version/content/retained IDs before acknowledgement; attach new UUIDs by sent order, preserve edits/add/remove/reorder made during request. No optimistic success label before server ack. Manual save available. Invalid or offline draft remains in memory; no persistence after reload/process death, warn before leaving.
+- Offline before save: hold local, use CAS when connected. Transport loss or conflict: pause autosave, keep content and require explicit GET of authoritative revision. If same saved version, manual retry; if advanced, compare local vs remote including notes, choose server (confirm discard) or keep local (explicitly confirm full replacement, rebase surviving slide IDs; then explicit save). If server approved, cannot keep/overwrite local; copy desired text manually before adopting approved server state. No automatic merge or force overwrite; version can race again, CAS required. Denied detail/mutation hides private editor; return to catalog.
+- Approval only on valid, clean, online, nonconflicting saved revision, explicit confirmation with slide count/version; no new live session. Approved fields read-only; clone new draft with independent IDs and lineage. Uncertain create/clone/delete results require catalog reload before retry. No idempotency receipt. Delete requires clean current version and confirmation. Asset-bearing writes and legacy authoring remain rejected by API; approved legacy presentation still usable.
+- No collaboration, rich canvas, attachment editing, draft persistence after tab close, AI or PPTX real integration. No change to live renderer or participant/projector payloads. Full feature still P0.
+
+## Mandatory browser acceptance (WE-01–10)
+Real Next production build + actual Fastify + disposable PostgreSQL + signed test identities; Chromium, two independent editing contexts. Use real upstream responses; route interception only for holding a committed save response or dropping it after real commit. Test fixture enables authoring only in web CI, Android fixture stays unchanged unless flag set.
+| Case | Required proof |
+|---|---|
+| WE-01 | Create workshop room, real catalog/empty draft, cannot approve empty |
+| WE-02 | Manual slide title/body/notes autosave, actual DB read via API, private notes absent from preview |
+| WE-03 | Invalid paste rejected, valid multiline paste, content/quiz preview, reorder/remove and stable retained IDs |
+| WE-04 | 375/390/768/1024/1440px no horizontal overflow, 16:9 preview and keyboard focus |
+| WE-05 | Hold real saved response, edit while in-flight, both acknowledgements, no lost local edit |
+| WE-06 | Second browser commits newer version, stale first browser paused, compare and explicit local rebase, server unchanged until manual save |
+| WE-07 | Real browser offline, local retained, navigation warning, reconnect save; lost response after commit, authoritative compare and adopt without duplicate save |
+| WE-08 | Explicit approval, readonly, no auto session, clone and approve new version while old live session snapshot unchanged |
+| WE-09 | Real bridge 401/403/404, unknown path/query rejection, cursor allowlist, approved delete rejection, maximum escaped Unicode PUT, route cap and clean DELETE 204 |
+| WE-10 | Versioned delete and return, new approved revision selectable in original workspace, TicketBox education manual/paste, logout clears private UI/no browser storage |
+
+Evidence required: WE-01..10, exact checkout, 13 named screenshots (catalog/empty/manual, five responsive widths, conflict/offline/approved/clone/education), PNG dimensions/length/SHA256, two contexts, pinned/live and local retention flags, bridge allowed/denied counts. CI verifier checks manifest and actual bytes; review screenshots before any visual quality claim. Existing Foundation AS/AC/TX/SEC + F001 web/native/IME/recovery/50 PNG and 9 device manifests remain mandatory. No tests executed in the authoring chat; GitHub Actions executes on new head. Do not mark F002-04 complete until actual evidence and review/merge.
