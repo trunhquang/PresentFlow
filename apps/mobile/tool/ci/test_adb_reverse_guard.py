@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 import adb_reverse_guard as g
 
 
@@ -35,8 +35,8 @@ class ReverseGuardTests(unittest.TestCase):
             self.assertEqual(result["attempts"], 2)
             self.assertEqual(result["repairs"], {"tcp:3101":1,"tcp:3102":1})
             self.assertEqual(adb.call_count, 2)
-            adb.assert_any_call("reverse", "--no-rebind", "tcp:3101", "tcp:3103")
-            adb.assert_any_call("reverse", "--no-rebind", "tcp:3102", "tcp:3102")
+            adb.assert_any_call("reverse", "--no-rebind", "tcp:3101", "tcp:3103", deadline=ANY)
+            adb.assert_any_call("reverse", "--no-rebind", "tcp:3102", "tcp:3102", deadline=ANY)
 
     def test_recovery_budget_fails_closed(self):
         with patch.object(g, "snapshot", side_effect=g.TransportError("offline")) as snap, \

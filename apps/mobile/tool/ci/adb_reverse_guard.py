@@ -76,7 +76,11 @@ def parse_probe(raw, expected):
     return value
 
 
-def adb(*args, seconds=5):
+def adb(*args, seconds=5, deadline=None):
+    if deadline is not None:
+        seconds = min(seconds, deadline - time.monotonic())
+        if seconds <= 0:
+            raise TransportError('recovery deadline exhausted')
     try:
         r = subprocess.run(["adb", "-s", "emulator-5554", *args],
                            capture_output=True, text=True, timeout=seconds)
@@ -87,10 +91,10 @@ def adb(*args, seconds=5):
     return r.stdout.strip()
 
 
-def snapshot():
-    if adb("get-state") != "device":
+def snapshot(deadline=None):
+    if adb("get-state", deadline=deadline) != "device":
         raise TransportError("adb device not online")
-    return parse_reverse(adb("reverse", "--list"))
+    return parse_reverse(adb("reverse", "--list", deadline=deadline))
 
 
 def recover(reason, allow_boot=False):
@@ -100,21 +104,21 @@ def recover(reason, allow_boot=False):
     while time.monotonic() < deadline and attempts < MAX_ATTEMPTS:
         attempts += 1
         try:
-            actual = snapshot()
+            actual = snapshot(deadline)
             for local, target in repair_plan(actual, allow_boot):
                 if local in actual:
-                    adb("reverse", local, target)
+                    adb("reverse", local, target, deadline=deadline)
                 else:
-                    adb("reverse", "--no-rebind", local, target)
+                    adb("reverse", "--no-rebind", local, target, deadline=deadline)
                 repaired[local] += 1
                 log(f"PF_ADB_REVERSE_RESTORED reason={reason} {local} {target}")
-            confirmed = snapshot()
+            confirmed = snapshot(deadline)
             if confirmed == EXPECTED:
                 return {"attempts": attempts, "repairs": repaired, "mappings": confirmed}
             repair_plan(confirmed, allow_boot)
         except TransportError as e:
             log(f"PF_ADB_RECOVERY_WAIT reason={reason} attempt={attempts} {e}")
-        time.sleep(1)
+        time.sleep(max(0, min(1, deadline-time.monotonic())))
     raise GuardError("bounded ADB recovery exhausted: " + reason)
 
 

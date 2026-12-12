@@ -45,7 +45,8 @@ Future<Map<String,dynamic>> fixture()async{
       print('PF_DEVICE_FIXTURE_RETRY: attempt=$attempt reason=http-transport');
       if(attempt==maxAttempts)rethrow;
     }finally{http.close(force:true);}
-    await Future<void>.delayed(Duration(seconds:attempt));
+    // 6, 12, 24s: even immediate refusals allow the bounded guard to recover.
+    await Future<void>.delayed(Duration(seconds:6*(1<<(attempt-1))));
   }
   throw StateError('Fixture retry budget exhausted');
 }

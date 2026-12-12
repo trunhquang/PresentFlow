@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import struct
+import re
+from adb_reverse_guard import validate_transport
 
 root = Path(os.environ["PF_ANDROID_EVIDENCE"])
 names = [
@@ -63,9 +65,17 @@ cross["nativeScreenshots"] = native_multi
 cross["webScreenshots"] = web_multi
 (root / "multi-client-acceptance.json").write_text(json.dumps(cross,indent=2)+"\n")
 print("PF_MULTI_EVIDENCE_PASS", cross["profile"], "9 cases, 12 verified PNGs")
+transport_sha = validate_transport(root, os.environ["PF_CHECKOUT_SHA"], os.environ["PF_DEVICE_PROFILE"])
+driver_log = (root / "flutter-drive.log").read_text(errors="replace")
+attempts = re.findall(r"PF_DEVICE_FIXTURE_ATTEMPT: ([1-4])/4", driver_log)
+assert attempts == [str(i) for i in range(1,len(attempts)+1)] and 1 <= len(attempts) <= 4
+assert "PF_DEVICE_FIXTURE: HTTP 200 from disposable loopback handoff" in driver_log
+print("PF_ADB_TRANSPORT_EVIDENCE_VERIFIED", os.environ["PF_DEVICE_PROFILE"], "fixture_attempts="+str(len(attempts)))
 result = {"status": "PASS", "profile": os.environ["PF_DEVICE_PROFILE"],
           "commit": os.environ["PF_CHECKOUT_SHA"], "screenshots": files,
           "resource_diagnostics": diagnostics,
+          "adb_transport_manifest_sha256": transport_sha,
+          "fixture_attempts": len(attempts),
           "backend": "disposable Fastify/PostgreSQL/Socket.IO",
           "device_type": "Android emulator, not physical"}
 (root / "acceptance.json").write_text(json.dumps(result, indent=2) + "\n")
