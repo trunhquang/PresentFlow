@@ -12,6 +12,8 @@ import type { PrivateAssetStore } from './resources/store.js';
 import { RealtimeDispatcher } from './realtime/dispatcher.js';
 import { PrivateNotesService } from './notes/service.js';
 import { registerNoteRoutes } from './notes/routes.js';
+import { AuthoringService } from './authoring/service.js';
+import { registerAuthoringRoutes } from './authoring/routes.js';
 
 export interface ServerOptions {
   pool?: Pool;
@@ -23,6 +25,7 @@ export interface ServerOptions {
   assetStore?: PrivateAssetStore;
   enableRealtime?: boolean;
   enablePrivateNotes?: boolean;
+  enableAuthoring?: boolean;
   // Test control only: 0 disables timer, permitting manual deterministic drain.
   realtimePollMs?: number;
   // Test override only. Production uses periodic revalidation, plus exact expiry.
@@ -54,6 +57,9 @@ export function buildServer(options: ServerOptions = {}) {
   }
   if(options.enablePrivateNotes&&(!options.enableRoomSessions||!options.pool||!options.auth)){
     throw new Error('Private notes require room/session API, database and verified auth');
+  }
+  if(options.enableAuthoring&&(!options.enableRoomSessions||!options.pool||!options.auth)){
+    throw new Error('Authoring requires room/session API, database and verified auth');
   }
   const app = Fastify({
     logger: options.logger ? {
@@ -133,6 +139,10 @@ export function buildServer(options: ServerOptions = {}) {
     void app.register(async scope=>{
       const authenticate=(request:FastifyRequest)=>authenticateRequest(auth,request);
       registerSessionRoutes(scope,sessions,authenticate);
+      if(options.enableAuthoring&&options.pool){
+        const authoringService=new AuthoringService(options.pool,auth);
+        void scope.register(async authoring=>registerAuthoringRoutes(authoring,authoringService,authenticate));
+      }
       if(options.enablePrivateNotes&&options.pool){
         registerNoteRoutes(scope,new PrivateNotesService(options.pool,auth),authenticate);
       }
