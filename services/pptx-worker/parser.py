@@ -204,7 +204,12 @@ class Archive:
                     require(not tail or len(tail) < len(block) or out, "INVALID_DEFLATE")
                     block = tail
             if decoder is not None:
-                require(decoder.eof, "INVALID_DEFLATE")
+                while not decoder.eof:
+                    self.check_time()
+                    out = decoder.decompress(b"", min(CHUNK, e.expanded - actual + 1))
+                    consume(out)
+                    require(not decoder.unused_data, "DEFLATE_TRAILING_DATA")
+                    require(out or decoder.eof, "INVALID_DEFLATE")
         except zlib.error:
             raise Rejected("INVALID_DEFLATE") from None
         require(actual == e.expanded, "ACTUAL_SIZE_MISMATCH")
@@ -223,12 +228,16 @@ class Xml:
         raw = self.archive.read(name)
         parser = expat.ParserCreate(namespace_separator="}")
         parser.SetParamEntityParsing(expat.XML_PARAM_ENTITY_PARSING_NEVER)
-        depth, nodes = 0, 0
+        depth, nodes, namespaces = 0, 0, 0
         builder = ET.TreeBuilder() if keep else None
         def deny(*_args):
             raise Rejected("UNSAFE_XML")
         def expanded(n):
             return "{" + n if "}" in n else n
+        def namespace(prefix, uri):
+            nonlocal namespaces
+            namespaces += 1
+            require(namespaces <= 4096 and len(prefix or "") <= 128 and len(uri or "") <= 512, "XML_TOKEN_LIMIT")
         def start(n, attrs):
             nonlocal depth, nodes
             self.archive.check_time()
@@ -237,6 +246,13 @@ class Xml:
             require(depth <= LIMITS["xmlDepth"], "XML_DEPTH_LIMIT")
             require(nodes <= LIMITS["xmlNodesPerPart"], "XML_NODE_LIMIT")
             require(len(n) <= 512 and len(attrs) <= 128 and all(len(k) <= 512 and len(v) <= 8192 for k, v in attrs.items()), "XML_TOKEN_LIMIT")
+            local = n.rsplit("}", 1)[-1].lower()
+            require(local not in ("oleobj", "oleobject", "control", "controls", "activex", "script", "vbaproject", "webextension", "altchunk"), "ACTIVE_CONTENT")
+            require(not n.startswith("http://www.w3.org/2001/XInclude}") and "http://www.w3.org/XML/1998/namespace}base" not in attrs, "UNSAFE_XML")
+            if local in ("hlinkclick", "hlinkmouseover"):
+                action = attrs.get("action", "")
+                require(not action or action in ("ppaction://hlinksldjump", "ppaction://hlinkshowjump?jump=nextslide",
+                                                   "ppaction://hlinkshowjump?jump=previousslide"), "ACTIVE_CONTENT")
             if count:
                 self.nodes += 1
                 require(self.nodes <= LIMITS["xmlNodesTotal"], "XML_NODE_LIMIT")
@@ -252,6 +268,7 @@ class Xml:
             self.archive.check_time()
             if builder is not None:
                 builder.data(s)
+        parser.StartNamespaceDeclHandler = namespace
         parser.StartElementHandler = start
         parser.EndElementHandler = end
         parser.CharacterDataHandler = text
@@ -378,8 +395,11 @@ def paragraphs(node):
 
 def blocks(root):
     """Traverse actual slide shape tree in document order, not masters."""
-    tree = root.find("./" + tag(P, "cSld") + "/" + tag(P, "spTree"))
-    require(tree is not None, "INVALID_SLIDE")
+    containers = root.findall(tag(P, "cSld"))
+    require(len(containers) == 1, "INVALID_SLIDE")
+    trees = containers[0].findall(tag(P, "spTree"))
+    require(len(trees) == 1, "INVALID_SLIDE")
+    tree = trees[0]
     def visit(parent):
         for shape in parent:
             if shape.tag == tag(P, "grpSp"):
@@ -427,8 +447,9 @@ def extract(data):
             archive.read(name, collect=False)
     presentation = xml.parse(main, count=False)
     require(presentation.tag == tag(P, "presentation"), "UNSUPPORTED_PACKAGE")
-    listing = presentation.find(tag(P, "sldIdLst"))
-    require(listing is not None, "INVALID_PRESENTATION")
+    listings = presentation.findall(tag(P, "sldIdLst"))
+    require(len(listings) == 1, "INVALID_PRESENTATION")
+    listing = listings[0]
     require(1 <= len(listing) <= LIMITS["slides"], "SLIDE_LIMIT")
     slides, used = [], set()
     for ordinal, ref in enumerate(listing, 1):
@@ -458,6 +479,8 @@ def extract(data):
             local.add("TABLE_CHART_LAYOUT_NOT_PRESERVED")
         if slide.find(".//" + tag(P, "pic")) is not None:
             local.add("MEDIA_NOT_IMPORTED")
+        if slide.find(".//{http://schemas.openxmlformats.org/markup-compatibility/2006}AlternateContent") is not None:
+            local.add("ALTERNATE_CONTENT_NOT_IMPORTED")
         notes_links = [target for kind, target in rels.get(dest, {}).values() if kind == R + "/notesSlide"]
         require(len(notes_links) <= 1, "INVALID_NOTES_RELATIONSHIP")
         notes = ""
